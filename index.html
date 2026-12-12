@@ -578,40 +578,40 @@
       function solveRen(){
         const T=RN_S.tgt.map(v=>Math.max(0,+v||0));
         if(T.every(v=>v===0)){RN_S.use.fill(0);RN_S.msg='目標値がすべて0です。';return}
-        const caps=REN_M.map((_,i)=>RN_S.have[i]===''?99:Math.max(0,Math.floor(+RN_S.have[i]||0)));
+        const caps=REN_M.map((_,i)=>RN_S.have.at(i)===''?99:Math.max(0,Math.floor(+RN_S.have.at(i)||0)));
         const byType=new Map();
         REN_M.forEach((m,i)=>{
           const k=m.slice(2).join(',');
           if(!byType.has(k))byType.set(k,{v:m.slice(2),idxs:[]});
           byType.get(k).idxs.push(i);
         });
-        const types=[...byType.values()].map(g=>({v:g.v,idxs:g.idxs,cap:g.idxs.reduce((a,i)=>a+caps[i],0)}));
+        const types=[...byType.values()].map(g=>({v:g.v,idxs:g.idxs,cap:g.idxs.reduce((a,i)=>a+caps.at(i),0)}));
         const maxPer=types.map(tp=>{
           let need=0;
-          for(let j=0;j<4;j++)if(tp.v[j]>0)need=Math.max(need,Math.ceil(T[j]/tp.v[j]));
+          for(let j=0;j<4;j++)if(tp.v.at(j)>0)need=Math.max(need,Math.ceil(T.at(j)/tp.v.at(j)));
           return Math.min(tp.cap,need);
         });
         const remMax=types.map(()=>[0,0,0,0]);
         for(let i=types.length-1;i>=0;i--){
-          for(let j=0;j<4;j++)remMax[i][j]=(i+1<types.length?remMax[i+1][j]:0)+types[i].v[j]*maxPer[i];
+          for(let j=0;j<4;j++)remMax.at(i)[j]=(i+1<types.length?remMax.at(i+1).at(j):0)+types.at(i).v.at(j)*maxPer.at(i);
         }
-        if([0,1,2,3].some(j=>remMax[0][j]<T[j])){RN_S.msg='所持数の上限内では目標値に届きません。';return}
+        if([0,1,2,3].some(j=>remMax.at(0).at(j)<T.at(j))){RN_S.msg='所持数の上限内では目標値に届きません。';return}
         let bestCnt=1e9,bestWaste=1e9,bestPick=null;
         const cur=new Array(types.length).fill(0);
         function dfs(idx,s0,s1,s2,s3,cnt){
           if(cnt>bestCnt)return;
-          if(s0>=T[0]&&s1>=T[1]&&s2>=T[2]&&s3>=T[3]){
-            const w=(s0-T[0])+(s1-T[1])+(s2-T[2])+(s3-T[3]);
+          if(s0>=T.at(0)&&s1>=T.at(1)&&s2>=T.at(2)&&s3>=T.at(3)){
+            const w=(s0-T.at(0))+(s1-T.at(1))+(s2-T.at(2))+(s3-T.at(3));
             if(cnt<bestCnt||(cnt===bestCnt&&w<bestWaste)){bestCnt=cnt;bestWaste=w;bestPick=cur.slice()}
             return;
           }
           if(idx>=types.length)return;
-          const rm=remMax[idx];
-          if(s0+rm[0]<T[0]||s1+rm[1]<T[1]||s2+rm[2]<T[2]||s3+rm[3]<T[3])return;
-          const tp=types[idx],lim=Math.min(maxPer[idx],bestCnt-cnt);
+          const rm=remMax.at(idx);
+          if(s0+rm.at(0)<T.at(0)||s1+rm.at(1)<T.at(1)||s2+rm.at(2)<T.at(2)||s3+rm.at(3)<T.at(3))return;
+          const tp=types.at(idx),lim=Math.min(maxPer.at(idx),bestCnt-cnt);
           for(let k=lim;k>=0;k--){
             cur[idx]=k;
-            dfs(idx+1,s0+tp.v[0]*k,s1+tp.v[1]*k,s2+tp.v[2]*k,s3+tp.v[3]*k,cnt+k);
+            dfs(idx+1,s0+tp.v.at(0)*k,s1+tp.v.at(1)*k,s2+tp.v.at(2)*k,s3+tp.v.at(3)*k,cnt+k);
           }
           cur[idx]=0;
         }
@@ -620,9 +620,9 @@
         RN_S.use.fill(0);
         bestPick.forEach((k,ti)=>{
           let left=k;
-          for(const idx of types[ti].idxs){
+          for(const idx of types.at(ti).idxs){
             if(left<=0)break;
-            const take=Math.min(left,caps[idx]);
+            const take=Math.min(left,caps.at(idx));
             RN_S.use[idx]=take;left-=take;
           }
         });
@@ -630,16 +630,24 @@
       }
       function renderSimRen(el){
         const gain=[0,0,0,0];let tot=0;
-        REN_M.forEach((m,i)=>{const u=+RN_S.use[i]||0;tot+=u;for(let j=0;j<4;j++)gain[j]+=m[j+2]*u});
-        const lack=RN_S.tgt.map((t,j)=>(+t||0)-gain[j]);
+        REN_M.forEach((m,i)=>{
+          const u=+RN_S.use.at(i)||0;
+          tot+=u;
+          gain[0]+=(m.at(2)||0)*u;
+          gain[1]+=(m.at(3)||0)*u;
+          gain[2]+=(m.at(4)||0)*u;
+          gain[3]+=(m.at(5)||0)*u;
+        });
+        const lack=RN_S.tgt.map((t,j)=>(+t||0)-gain.at(j));
         const ownSw=SW.filter(s=>s.own).sort((a,b)=>a.no-b.no);
         const swOpts='<option value="">対象刀剣を選択（自動計算）</option>'+ownSw.map(s=>'<option value="'+esc(s.n)+'"'+(RN_S.sw===s.n?' selected':'')+'>No.'+s.no+' '+esc(s.n+(s.sh?'・極':''))+'</option>').join('');
         const stLbl=['打撃','統率','機動','衝力'];
         const rows=REN_M.map((m,i)=>{
-          const u=RN_S.use[i]||0;
-          const stTxt=[0,1,2,3].map(j=>m[j+2]?'<span class="b" style="margin-right:2px">'+stLbl[j]+'+'+m[j+2]+'</span>':'').join('');
-          return'<tr style="'+(u>0?'background:color-mix(in srgb,var(--ac2) 12%,transparent)':'')+'"><td style="white-space:nowrap"><b>'+esc(m[1])+'</b><div style="margin-top:2px">'+stTxt+'</div></td>'
-          +'<td style="width:54px"><input type="number" min="0" inputmode="numeric" data-hv="'+i+'" value="'+esc(RN_S.have[i])+'" placeholder="∞" style="padding:4px 5px;text-align:center;font-size:12px"></td>'
+          const u=RN_S.use.at(i)||0;
+          const vals=[m.at(2),m.at(3),m.at(4),m.at(5)];
+          const stTxt=vals.map((v,j)=>v?'<span class="b" style="margin-right:2px">'+stLbl.at(j)+'+'+v+'</span>':'').join('');
+          return'<tr style="'+(u>0?'background:color-mix(in srgb,var(--ac2) 12%,transparent)':'')+'"><td style="white-space:nowrap"><b>'+esc(m.at(1))+'</b><div style="margin-top:2px">'+stTxt+'</div></td>'
+          +'<td style="width:54px"><input type="number" min="0" inputmode="numeric" data-hv="'+i+'" value="'+esc(RN_S.have.at(i))+'" placeholder="∞" style="padding:4px 5px;text-align:center;font-size:12px"></td>'
           +'<td style="width:92px;white-space:nowrap"><div style="display:flex;align-items:center;justify-content:flex-end;gap:3px"><button type="button" class="btn" data-dec="'+i+'" style="padding:3px 8px">-</button><span style="min-width:20px;text-align:center;font-weight:700">'+u+'</span><button type="button" class="btn" data-inc="'+i+'" style="padding:3px 8px">+</button></div></td></tr>';
         }).join('');
         el.innerHTML='<div class="card">'
@@ -657,8 +665,8 @@
         $('#rnsw').onchange=e=>{renPickSw(e.target.value);renderSimRen(el)};
         el.querySelectorAll('[data-tg]').forEach(inp=>inp.onchange=e=>{RN_S.tgt[+e.target.dataset.tg]=Math.max(0,+e.target.value||0);RN_S.msg='';renderSimRen(el)});
         el.querySelectorAll('[data-hv]').forEach(inp=>inp.onchange=e=>{const v=e.target.value.trim();RN_S.have[+e.target.dataset.hv]=v===''?'':Math.max(0,Math.floor(+v||0))});
-        el.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dec;if(RN_S.use[i]>0){RN_S.use[i]--;RN_S.msg='';renderSimRen(el)}});
-        el.querySelectorAll('[data-inc]').forEach(b=>b.onclick=()=>{const i=+b.dataset.inc,cap=RN_S.have[i]===''?99:+RN_S.have[i];if(RN_S.use[i]<cap){RN_S.use[i]++;RN_S.msg='';renderSimRen(el)}});
+        el.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dec;if(RN_S.use.at(i)>0){RN_S.use[i]--;RN_S.msg='';renderSimRen(el)}});
+        el.querySelectorAll('[data-inc]').forEach(b=>b.onclick=()=>{const i=+b.dataset.inc,cap=RN_S.have.at(i)===''?99:+RN_S.have.at(i);if(RN_S.use.at(i)<cap){RN_S.use[i]++;RN_S.msg='';renderSimRen(el)}});
         $('#rnsolve').onclick=()=>{solveRen();renderSimRen(el)};
         $('#rnclr').onclick=()=>{RN_S.use.fill(0);RN_S.msg='';renderSimRen(el)};
       }
