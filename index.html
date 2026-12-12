@@ -232,7 +232,7 @@
         <span id="pt"></span>
         <small id="ps"></small>
       </div>
-      <small id="pv_ver">v1.1.24</small>
+      <small id="pv_ver">v1.1.25</small>
     </header>
     
     <main>
@@ -441,118 +441,273 @@
       const w=e.target.closest('.wk');if(w){const r=w.getBoundingClientRect(),c=Math.min(6,Math.max(0,Math.floor((e.clientX-r.left)/r.width*7))),d=pd(w.dataset.d);
       d.setDate(d.getDate()+c);const s=iso(d),k='d'+s,go=!!e.target.closest('.more,.dots')||(CA.tk===k&&now-CA.tp<350);CA.tp=now;CA.tk=k;CA.sel=s;CA.hl=null;cal(go);return}
       if(!e.target.closest('button,select,#evl')&&(CA.hl!=null||CA.sel!=null)){CA.hl=null;CA.sel=null;cal()}};
+
+      /* シミュレーター（共通切り替え枠） */
+      const SM={cur:'exp'};
+      const SIMS=[
+        {id:'exp',n:'経験値・周回',render:null},
+        {id:'expd',n:'遠征',render:renderSimExpd},
+        {id:'btl',n:'戦闘',render:null},
+        {id:'ren',n:'錬結',render:renderSimRen}
+      ];
+      function simInit(){
+        const s=SIMS.find(x=>x.id===SM.cur)||SIMS.at(0);
+        const tabs=SIMS.map(x=>'<button class="chip'+(x.id===s.id?' on':'')+'" data-sm="'+x.id+'">'+x.n+'</button>').join('');
+        $('#t3').innerHTML='<div class="chips" id="smtabs">'+tabs+'</div><div id="smbody"></div>';
+        $('#smtabs').onclick=e=>{if(e.target.dataset.sm){SM.cur=e.target.dataset.sm;simInit()}};
+        const body=$('#smbody');
+        if(s.render){s.render(body)}
+        else{body.innerHTML='<div class="card"><b>'+s.n+'シミュレーター</b><div class="sub" style="margin-top:4px">準備中です。機能を追加するとここに表示されます。</div></div>'}
+      }
       
-      /* 収集（回想・場面・景趣） */
-      const RC={tab:'rec',f:'all',q:''},done=new Set(U.rc);
-      function renderRec(el){
-        el.innerHTML='<div class="chips" id="rtab"></div><div id="rbody"></div>';
-        $('#rtab').onclick=e=>{if(e.target.dataset.t){RC.tab=e.target.dataset.t;recTab()}};
-        recTab();
+      /* 遠征シミュレーター */
+      const EXPD_M=[
+        ['1-1','鳥羽',10,15,0,15,0,30,0,30,0,0,0,0],
+        ['1-2','世田谷',30,0,30,0,30,0,60,0,60,0,0,0],
+        ['1-3','宇都宮',20,20,20,0,0,40,40,0,0,0,1,0],
+        ['1-4','比叡山',60,0,0,40,60,0,0,80,120,0,0,1],
+        ['2-1','公武合体運動',90,0,50,100,0,0,100,200,0,0,0,1],
+        ['2-2','加賀藩主前田家',180,60,60,60,60,120,120,120,120,200,0,0],
+        ['2-3','江戸幕府開府',120,0,120,0,120,0,240,0,240,0,1,0],
+        ['2-4','天下泰平',150,120,0,120,0,240,0,240,0,200,0,0],
+        ['3-1','美濃国の決戦',240,120,0,180,0,240,0,360,0,0,1,0],
+        ['3-2','反攻の狼煙',180,130,130,0,0,260,260,0,0,0,0,1],
+        ['3-3','天下布武',480,0,0,300,300,0,0,600,600,400,0,0],
+        ['3-4','京の街',360,250,250,0,0,500,500,0,0,400,0,0],
+        ['4-1','長篠城攻城戦',120,0,100,0,50,0,200,0,100,0,0,1],
+        ['4-2','西上作戦',300,0,200,0,180,0,400,0,360,400,0,0],
+        ['4-3','甲斐国の戦い',720,0,0,400,250,0,0,800,500,700,0,0],
+        ['4-4','比叡山延暦寺',360,240,0,0,240,480,0,0,480,400,0,0],
+        ['5-1','鎌倉防衛戦',720,250,250,250,0,500,500,500,0,700,0,0],
+        ['5-2','元寇防塁',1080,0,300,400,400,0,600,800,800,700,0,0],
+        ['5-3','流鏑馬揃え',900,450,0,450,0,900,0,900,0,700,0,0],
+        ['5-4','奥州合戦',1440,500,500,0,500,1000,1000,0,1000,700,0,0]
+      ];
+      const EX_N=['木炭','玉鋼','冷却材','砥石','小判','依頼札','手伝い札'];
+      /* イベント獲得マスタ：[イベント名, [木炭, 玉鋼, 冷却材, 砥石, 小判, 依頼札, 手伝い札]] ※あとで追加・編集可 */
+      const EXPD_EV=[
+        ['江戸城',[6900,6900,6900,6900,5000,16,16]],
+        ['サンプル催物A',[12400,12400,12400,12400,0,0,0]],
+        ['サンプル催物B',[5000,5000,5000,5000,3000,5,5]]
+      ];
+      const EX_S={
+        init:false,tab:'tgt',cur:[0,0,0,0,0,0,0],tgt:[0,0,0,0,1700000,0,0],
+        p1:['4-4','5-2','5-3','5-4'],p2:['5-1','5-2','5-3','5-4'],
+        hrs:24,maxR:3,prob:0.5,days:30,runs:30,selEv:[],
+        ev:[0,0,0,0,0,0,0],
+        dy:[2800,2800,2800,2800,1200,6,4],
+        mo:[11800,11800,11800,11800,3,3,100]
+      };
+      function expdSyncEv(){
+        const sum=[0,0,0,0,0,0,0];
+        EX_S.selEv.forEach(idx=>{
+          const item=EXPD_EV.at(idx);
+          if(item)item.at(1).forEach((v,j)=>sum[j]+=(+v||0));
+        });
+        EX_S.ev=sum;
       }
-      function recTab(){
-        $('#rtab').innerHTML=[['rec','回想'],['scene','場面'],['keishu','景趣']].map(t=>'<button class="chip'+(RC.tab==t[0]?' on':'')+'" data-t="'+t[0]+'">'+t[1]+'</button>').join('');
-        if(RC.tab!=='rec'){
-          const lbl=RC.tab==='scene'?'場面':'景趣';
-          $('#rbody').innerHTML='<div class="card"><div class="sub">'+lbl+'のデータ連携は準備中です。</div></div>';
-          return;
-        }
-        const n=M.rec.length,d=M.rec.filter(r=>done.has(r[0])).length;
-        $('#rbody').innerHTML='<div class="card"><div class="big">'+d+' / '+n+'</div><div class="sub">回収率 '+Math.round(d/n*100)+'%</div><div class="bar2" style="margin-top:8px"><i style="width:'+d/n*100+'%"></i></div></div><input id="rq" placeholder="名前・刀剣男士・合戦場で検索" style="margin-bottom:8px"><div class="chips" id="rf"></div><div class="card" style="padding:0" id="rl"></div>';
-        $('#rq').value=RC.q;
-        $('#rq').oninput=e=>{RC.q=e.target.value;rec()};
-        $('#rf').onclick=e=>{if(e.target.dataset.f){RC.f=e.target.dataset.f;rec()}};
-        rec();
+      function expdResetCur(){
+        const last=(U.res||[]).at(-1);
+        if(last)EX_S.cur=[0,1,2,3,4,5,6].map(j=>+last.at(j+1)||0);
       }
-      function rec(){const q=RC.q.trim();$('#rf').innerHTML=[['all','すべて'],['no','未回収'],['yes','回収済']].map(c=>'<button class="chip'+(RC.f==c[0]?' on':'')+'" data-f="'+c[0]+'">'+c[1]+'</button>').join('');
-      $('#rl').innerHTML=M.rec.filter(r=>(RC.f=='all'||(RC.f=='yes')==done.has(r[0]))&&(!q||r.slice(1).join(' ').includes(q))).map(r=>'<div class="it" style="cursor:default"><div class="ic" style="background:'+(done.has(r[0])?'var(--ok)':'var(--sub)')+'">'+(done.has(r[0])?'✓':r[0])+'</div><div class="m"><b>'+esc(r[1]||'（未入力）')+'</b><span class="sub">#'+r[0]+(r[3]?' ・ '+esc(r[3]):'')+(r[4]?' ・ '+esc(r[4]):'')+'</span><div class="sub">'+esc(r[2]||'')+'</div></div></div>').join('')||'<div class="sub" style="padding:14px">該当なし</div>'}
-     
-      /* 道具：推移グラフ・シミュレーター */
-      const RN=new Array('木炭','玉鋼','冷却材','砥石','小判','依頼札','手伝い札','富士札','松札','竹札','梅札','仙人団子','幕の内弁当','一口団子','手紙一式','旅装束','旅道具','遠征呼び戻し鳩','修行呼び戻し鳩','蘇言機');
-      const RC_COL=new Array('#78350f','#f59e0b','#0284c7','#64748b','#b45309','#2f4aa0','#dc2626','#7c3aed','#0d9488','#65a30d','#db2777','#ea580c','#ca8a04','#e11d48','#4f46e5','#0891b2','#059669','#2563eb','#9333ea','#94a3b8');
-      const RG={on:new Set(new Array(0,1,2,3)),span:'3m',mode:'all',more:false,resOpen:false,pick:-1};
-      function renderGraph(el){
-        const raw=(U.res||new Array());
-        if(!raw.length){el.innerHTML='<div class="card"><div class="sub">資源メモのデータがありません。Excelを更新して反映してください。</div></div>';return}
-        const resIdx=new Array(0,1,2,3),defIdx=new Array(4,5,6),extIdx=new Array(7,8,9,10,11,12,13,14,15,16,17,18,19);
-        const allResOn=resIdx.every(i=>RG.on.has(i));
-        const act=[...RG.on].sort((a,b)=>a-b);
-        const chipH=i=>'<button class="chip'+(RG.on.has(i)?' on':'')+'" data-ri="'+i+'" style="'+(RG.on.has(i)?'background:'+RC_COL.at(i)+';box-shadow:none':'')+'"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+(RG.on.has(i)?'#fff':RC_COL.at(i))+';margin-right:4px"></i>'+RN.at(i)+'</button>';
-        const modeBar='<div class="chips" style="margin-bottom:6px" id="rmode">'+new Array(new Array('all','推移グラフ'),new Array('month','月毎の記録')).map(([k,l])=>'<button class="chip'+(RG.mode===k?' on':'')+'" data-md="'+k+'">'+l+'</button>').join('')+'</div>';
-        const resBtn='<button class="chip'+(allResOn?' on':'')+'" id="rallres" style="'+(allResOn?'background:#0f766e;box-shadow:none':'')+'"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+(allResOn?'#fff':'#0f766e')+';margin-right:4px"></i>資源</button>';
-        const resToggle='<button class="chip" id="rresopen">'+(RG.resOpen?'▲ 資源を閉じる':'▼ 資源を個別選択')+'</button>';
-        const itemBar='<div class="chips" style="flex-wrap:wrap;overflow:visible" id="rchips">'+resBtn+defIdx.map(chipH).join('')+resToggle+(RG.resOpen?resIdx.map(chipH).join(''):'')+'<button class="chip" id="rmore">'+(RG.more?'▲ 他の道具を閉じる':'＋ 他の道具を表示（13種）')+'</button>'+(RG.more?extIdx.map(chipH).join(''):'')+'</div>';
-        const bindCommon=()=>{
-          $('#rmode').onclick=e=>{if(e.target.dataset.md){RG.mode=e.target.dataset.md;RG.pick=-1;renderGraph(el)}};
-          $('#rallres').onclick=()=>{if(resIdx.every(i=>RG.on.has(i))){resIdx.forEach(i=>RG.on.delete(i))}else{resIdx.forEach(i=>RG.on.add(i))}renderGraph(el)};
-          $('#rresopen').onclick=()=>{RG.resOpen=!RG.resOpen;renderGraph(el)};
-          $('#rmore').onclick=()=>{RG.more=!RG.more;renderGraph(el)};
-          $('#rchips').onclick=e=>{const b=e.target.closest('[data-ri]');if(b){const idx=+b.dataset.ri;RG.on.has(idx)?RG.on.delete(idx):RG.on.add(idx);renderGraph(el)}};
+      function expdInitCur(){
+        if(EX_S.init)return;
+        EX_S.init=true;
+        expdResetCur();
+        expdAutoPlan();
+      }
+      function expdAutoPlan(){
+        const mins=Math.max(1,(+EX_S.hrs||24)*60),mx=Math.max(1,Math.floor(+EX_S.maxR||3));
+        const p=Math.min(1,Math.max(0,+EX_S.prob||0));
+        const needs=[0,1,2,3,4,5,6].map(j=>Math.max(0,(+EX_S.tgt.at(j)||0)-(+EX_S.cur.at(j)||0)));
+        if(!needs.some(v=>v>0))return;
+        const mRates=EXPD_M.map(m=>{
+          const theo=mins/m.at(2),cnt=theo>mx?mx:Math.floor(theo);
+          const d=[0,1,2,3,4,5,6].map(j=>{
+            const norm=j<4?m.at(3+j):0,gr=m.at(7+j);
+            return(gr*p+norm*(1-p))*cnt;
+          });
+          return{code:m.at(0),d};
+        });
+        const evalTeam=team=>{
+          let maxD=0;
+          for(let j=0;j<7;j++){
+            const need=needs.at(j);
+            if(need<=0)continue;
+            const d=team.reduce((a,x)=>a+x.d.at(j),0)+(+EX_S.dy.at(j)||0);
+            const b=+EX_S.mo.at(j)||0,ev=+EX_S.ev.at(j)||0;
+            if(d<=0&&b<=0&&ev<=0)return 999999;
+            let found=999999;
+            for(let k=1;k<=3650;k++){if(k*d+Math.floor(k/30)*b+ev>=need){found=k;break}}
+            if(found>maxD)maxD=found;
+          }
+          return maxD;
         };
-        if(RG.mode==='month'){
-          const mp=new Map();
-          raw.forEach(r=>mp.set(r.at(0).slice(0,7),r));
-          const mRows=[...mp.values()];
-          const rev=mRows.slice().reverse();
-          const stTh='position:sticky;left:0;z-index:2;background:var(--hd);border-right:1px solid var(--line);white-space:nowrap';
-          const stTd='position:sticky;left:0;z-index:1;background:var(--hd);border-right:1px solid var(--line);white-space:nowrap';
-          const tbl=rev.map((r,idx)=>{
-            const prev=idx+1<rev.length?rev.at(idx+1):null;
-            const ym=r.at(0).slice(0,4)+'/'+ +r.at(0).slice(5,7)+'月';
-            const cells=act.map(i=>{
-              const cur=r.at(i+1),prv=prev?prev.at(i+1):null,df=cur!=null&&prv!=null?cur-prv:null;
-              const dfH=df==null?'<div class="sub">-</div>':'<div style="font-size:10.5px;color:'+(df>0?'var(--ok)':(df<0?'#c0392b':'var(--sub)'))+'">'+(df>0?'+':'')+df.toLocaleString()+'</div>';
-              return'<td style="white-space:nowrap">'+(cur!=null?cur.toLocaleString():'-')+dfH+'</td>';
-            }).join('');
-            return'<tr><td style="'+stTd+'"><b>'+ym+'</b><div class="sub">'+md(r.at(0))+'時点</div></td>'+cells+'</tr>';
+        const chosen=[];
+        for(let step=0;step<4;step++){
+          let best=null,bestScore=Infinity;
+          for(const cand of mRates){
+            if(chosen.some(x=>x.code===cand.code))continue;
+            const trial=chosen.concat(cand);
+            const days=evalTeam(trial);
+            const sub=trial.reduce((s,x)=>s+[0,1,2,3,4,5,6].reduce((a,j)=>a+(needs.at(j)>0?x.d.at(j)/needs.at(j):x.d.at(j)*1e-7),0),0);
+            const score=days*1000-sub;
+            if(score<bestScore){bestScore=score;best=cand}
+          }
+          if(best)chosen.push(best);
+        }
+        chosen.sort((a,b)=>a.code.localeCompare(b.code));
+        while(chosen.length<4)chosen.push({code:''});
+        EX_S.p1=chosen.map(x=>x.code);
+      }
+      function expdCalc(){
+        const mins=Math.max(1,(+EX_S.hrs||24)*60),mx=Math.max(1,Math.floor(+EX_S.maxR||3));
+        const p=Math.min(1,Math.max(0,+EX_S.prob||0));
+        const runPlan=list=>{
+          const once=[0,0,0,0,0,0,0],day=[0,0,0,0,0,0,0];
+          list.forEach(code=>{
+            const m=EXPD_M.find(x=>x.at(0)===code);
+            if(!m)return;
+            const theo=mins/m.at(2);
+            const cnt=theo>mx?mx:Math.floor(theo);
+            [0,1,2,3,4,5,6].forEach(j=>{
+              const norm=j<4?m.at(3+j):0,gr=m.at(7+j);
+              const v=gr*p+norm*(1-p);
+              once[j]+=v;day[j]+=v*cnt;
+            });
+          });
+          const dayWith=day.map((v,j)=>v+(+EX_S.dy.at(j)||0));
+          return{once,day,dayWith};
+        };
+        const p1=runPlan(EX_S.p1),p2=runPlan(EX_S.p2);
+        const calcDays=dw=>{
+          let maxD=0,hasTgt=false;
+          for(let j=0;j<7;j++){
+            const need=(+EX_S.tgt.at(j)||0)-(+EX_S.cur.at(j)||0);
+            if(need<=0)continue;
+            hasTgt=true;
+            const d=dw.at(j),b=+EX_S.mo.at(j)||0,ev=+EX_S.ev.at(j)||0;
+            if(d<=0&&b<=0&&ev<=0)return null;
+            let found=null;
+            for(let k=1;k<=3650;k++){
+              if(k*d+Math.floor(k/30)*b+ev>=need){found=k;break}
+            }
+            if(found==null)return null;
+            if(found>maxD)maxD=found;
+          }
+          return hasTgt?maxD:0;
+        };
+        return{p1,p2,d1:calcDays(p1.dayWith),d2:calcDays(p2.dayWith)};
+      }
+      function renderSimExpd(el){
+        expdInitCur();
+        const c=expdCalc(),fN=v=>Math.round(v).toLocaleString();
+        const addD=d=>{if(d==null)return'到達不可';const x=new Date();x.setDate(x.getDate()+d);return d+'日（'+fmt(iso(x))+'）'};
+        const fmtM=m=>{const h=Math.floor(m/60),r=m%60;return h?(r?h+'時間'+r+'分':h+'時間'):r+'分'};
+        const ddItems=[['','なし']].concat(EXPD_M.map(m=>[m.at(0),m.at(0)+' '+m.at(1)+'（'+fmtM(m.at(2))+'）']));
+        const expDd=(grp,idx,cur)=>{
+          const m=EXPD_M.find(x=>x.at(0)===cur);
+          const lbl=m?m.at(0)+' '+m.at(1):'なし';
+          return'<div class="dd" data-ed="'+grp+'" data-idx="'+idx+'"><button type="button" class="dd-b" style="padding:5px 6px;font-size:12px"><span>'+esc(lbl)+'</span><i>▾</i></button><div class="dd-m" style="'+(idx>=2?'left:auto;right:0':'')+'">'+ddItems.map(([v,t])=>'<div data-v="'+esc(v)+'"'+(v===cur?' class="on"':'')+'>'+esc(t)+'</div>').join('')+'</div></div>';
+        };
+        const dN=Math.max(0,Math.floor(+EX_S.days||0)),rN=Math.max(0,Math.floor(+EX_S.runs||0));
+        const aftD=dw=>EX_S.cur.map((v,j)=>(+v||0)+dw.at(j)*dN+(dN>29?Math.floor(dN/30)*(+EX_S.mo.at(j)||0):0));
+        const aftR=on=>EX_S.cur.map((v,j)=>(+v||0)+on.at(j)*rN);
+        const stSticky='position:sticky;left:0;z-index:2;background:var(--hd);border-right:1px solid var(--line);white-space:nowrap;padding-left:10px';
+        const stepBtn=(kind,j,dir,lbl)=>'<button type="button" class="btn" data-st="'+kind+'" data-j="'+j+'" data-dir="'+dir+'" style="padding:5px 9px;font-size:12px;border-radius:10px;white-space:nowrap">'+lbl+'</button>';
+
+        const topCard='<div class="card" style="padding:11px 12px;position:relative;z-index:5">'
+        +'<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px"><span style="font-size:12px;font-weight:700;color:var(--navy)">① 自動最適編成</span><b style="font-size:15px;color:var(--ac2)">'+addD(c.d1)+'</b></div>'
+        +'<div class="row" style="margin-bottom:8px;gap:5px">'+[0,1,2,3].map(i=>expDd('p1',i,EX_S.p1.at(i))).join('')+'</div>'
+        +'<div style="display:flex;justify-content:space-between;align-items:baseline;padding-top:7px;border-top:1px dashed var(--line);margin-bottom:4px"><span class="sub" style="font-weight:600">② 比較用編成（手動）</span><b style="font-size:13.5px">'+addD(c.d2)+'</b></div>'
+        +'<div class="row" style="margin-bottom:8px;gap:5px">'+[0,1,2,3].map(i=>expDd('p2',i,EX_S.p2.at(i))).join('')+'</div>'
+        +'<div class="row" style="margin-bottom:6px;gap:6px;padding-top:7px;border-top:1px solid var(--line)">'
+        +'<div><div class="sub">活動時間(h)</div><input type="number" step="0.5" min="1" id="ex_hrs" value="'+EX_S.hrs+'" style="padding:5px 8px;font-size:13px"></div>'
+        +'<div><div class="sub">1日上限(回)</div><input type="number" min="1" id="ex_mx" value="'+EX_S.maxR+'" style="padding:5px 8px;font-size:13px"></div>'
+        +'<div><div class="sub">大成功確率</div><input type="number" step="0.1" min="0" max="1" id="ex_pr" value="'+EX_S.prob+'" style="padding:5px 8px;font-size:13px"></div>'
+        +'</div>'
+        +'<div class="chips" id="ex_pre" style="margin-bottom:0;justify-content:flex-end">'
+        +'<button type="button" class="chip'+(+EX_S.prob===0.5?' on':'')+'" data-pr="0.5">大成功 50%</button>'
+        +'<button type="button" class="chip'+(+EX_S.prob===1?' on':'')+'" data-pr="1">大成功 100%</button>'
+        +'</div></div>';
+
+        const tabs='<div class="chips" id="ex_tabs" style="margin-bottom:8px">'
+        +[['tgt','所持・目標の入力'],['sim','増加・到達試算'],['bns','イベント・日課設定']].map(([k,l])=>'<button type="button" class="chip'+(EX_S.tab===k?' on':'')+'" data-et="'+k+'">'+l+'</button>').join('')
+        +'</div>';
+        let body='';
+        if(EX_S.tab==='tgt'){
+          const rows=EX_N.map((n,j)=>{
+            const unit=j<5?100000:100,uLbl=j<5?'10万':'100';
+            return'<div style="padding:8px 0;'+(j<6?'border-bottom:1px solid var(--line)':'')+'">'
+            +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px"><b style="font-size:13.5px">'+n+'</b><span class="sub">現在：'+fN(EX_S.cur.at(j))+'</span></div>'
+            +'<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px"><span class="sub" style="width:32px;flex:none">所持</span><input type="number" inputmode="numeric" data-cur="'+j+'" value="'+EX_S.cur.at(j)+'" style="padding:5px 8px;text-align:right;font-size:14px;flex:1;min-width:0">'+stepBtn('cur',j,-unit,'−'+uLbl)+stepBtn('cur',j,unit,'＋'+uLbl)+'</div>'
+            +'<div style="display:flex;align-items:center;gap:6px"><span class="sub" style="width:32px;flex:none">目標</span><input type="number" inputmode="numeric" data-tgt="'+j+'" value="'+EX_S.tgt.at(j)+'" style="padding:5px 8px;text-align:right;font-size:14px;flex:1;min-width:0">'+stepBtn('tgt',j,-unit,'−'+uLbl)+stepBtn('tgt',j,unit,'＋'+uLbl)+'</div>'
+            +'</div>';
           }).join('');
-          el.innerHTML=modeBar+itemBar
-          +'<h2>月毎の所持数と前月比</h2><div class="card" style="overflow-x:auto;padding:8px"><table style="border-collapse:separate;border-spacing:0"><tr><th style="'+stTh+'">年月</th>'+act.map(i=>'<th style="white-space:nowrap"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+RC_COL.at(i)+';margin-right:4px"></i>'+RN.at(i)+'</th>').join('')+'</tr>'+tbl+'</table></div>';
-          bindCommon();
-          return;
+          body='<div class="card" style="padding:8px 12px">'
+          +'<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;padding-bottom:7px;border-bottom:1px solid var(--line)">'
+          +'<div style="display:flex;gap:5px"><button type="button" class="btn" data-allres="700000" style="padding:4px 9px;font-size:11.5px;font-weight:600">資材70万</button><button type="button" class="btn" data-allres="1400000" style="padding:4px 9px;font-size:11.5px;font-weight:600">資材140万</button></div>'
+          +'<button type="button" class="btn" id="ex_rst" style="padding:4px 9px;font-size:11px">所持を最新へ戻す</button>'
+          +'</div>'
+          +rows+'</div>';
+        }else if(EX_S.tab==='sim'){
+          body='<div class="card" style="padding:0;overflow:hidden">'
+          +'<div style="overflow-x:auto"><table style="border-collapse:separate;border-spacing:0;font-size:12px">'
+          +'<tr><th style="'+stSticky+';z-index:3">項目</th>'+EX_N.map(n=>'<th style="white-space:nowrap;padding-right:10px">'+n+'</th>').join('')+'</tr>'
+          +'<tr><td style="'+stSticky+'">①日課あり/日</td>'+c.p1.dayWith.map(v=>'<td style="padding-right:10px"><b>+'+fN(v)+'</b></td>').join('')+'</tr>'
+          +'<tr><td style="'+stSticky+'">②日課あり/日</td>'+c.p2.dayWith.map(v=>'<td style="padding-right:10px"><b>+'+fN(v)+'</b></td>').join('')+'</tr>'
+          +'<tr><td style="'+stSticky+'">① '+dN+'日後</td>'+aftD(c.p1.dayWith).map(v=>'<td style="padding-right:10px">'+fN(v)+'</td>').join('')+'</tr>'
+          +'<tr><td style="'+stSticky+'">② '+dN+'日後</td>'+aftD(c.p2.dayWith).map(v=>'<td style="padding-right:10px">'+fN(v)+'</td>').join('')+'</tr>'
+          +'<tr><td style="'+stSticky+'">① '+rN+'回後</td>'+aftR(c.p1.once).map(v=>'<td style="padding-right:10px">'+fN(v)+'</td>').join('')+'</tr>'
+          +'<tr><td style="'+stSticky+'">② '+rN+'回後</td>'+aftR(c.p2.once).map(v=>'<td style="padding-right:10px">'+fN(v)+'</td>').join('')+'</tr>'
+          +'</table></div>'
+          +'<div class="row" style="margin:0;padding:8px 10px;border-top:1px solid var(--line);align-items:center"><span class="sub" style="flex:none">試算日数</span><input type="number" min="1" id="ex_dn" value="'+dN+'" style="padding:5px 8px"><span class="sub" style="flex:none">試算回数</span><input type="number" min="1" id="ex_rn" value="'+rN+'" style="padding:5px 8px"></div>'
+          +'</div>';
+        }else{
+          const evChips=EXPD_EV.map((x,idx)=>{
+            const on=EX_S.selEv.includes(idx);
+            return'<button type="button" class="chip'+(on?' on':'')+'" data-evi="'+idx+'">'+esc(x.at(0))+'</button>';
+          }).join('');
+          const bRows=EX_N.map((n,j)=>'<div style="padding:7px 0;'+(j<6?'border-bottom:1px solid var(--line)':'')+'">'
+          +'<div style="font-size:13px;font-weight:700;margin-bottom:4px">'+n+'</div>'
+          +'<div class="row" style="margin-bottom:0;gap:6px">'
+          +'<div><div class="sub">イベント</div><input type="number" inputmode="numeric" data-ev="'+j+'" value="'+EX_S.ev.at(j)+'" style="padding:5px 6px;text-align:right;font-size:13px"></div>'
+          +'<div><div class="sub">日課(/日)</div><input type="number" inputmode="numeric" data-dy="'+j+'" value="'+EX_S.dy.at(j)+'" style="padding:5px 6px;text-align:right;font-size:13px"></div>'
+          +'<div><div class="sub">月課(/30日)</div><input type="number" inputmode="numeric" data-mo="'+j+'" value="'+EX_S.mo.at(j)+'" style="padding:5px 6px;text-align:right;font-size:13px"></div>'
+          +'</div></div>').join('');
+          body='<div class="card" style="padding:8px 12px">'
+          +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px"><span class="sub">イベントを選択（複数可・自動合算）</span><button type="button" class="btn" id="ex_ev0" style="padding:4px 9px;font-size:11px">選択解除(0)</button></div>'
+          +'<div class="chips" id="ex_evlist" style="flex-wrap:wrap;overflow:visible;padding-bottom:7px;border-bottom:1px solid var(--line)">'+(evChips||'<span class="sub">イベント未登録</span>')+'</div>'
+          +bRows+'</div>';
         }
-        const cut=RG.span==='all'?'':iso(new Date(Date.now()-(RG.span==='3m'?90:365)*864e5));
-        const ds=cut?raw.filter(r=>r.at(0)>=cut):raw;
-        const pts=ds.length>=2?ds:raw.slice(-2);
-        if(RG.pick>=pts.length)RG.pick=-1;
-        const norm=act.length>1&&act.some(i=>i<=3)&&act.some(i=>i>3);
-        let rawMax=1;const mins={},maxs={};
-        act.forEach(i=>{const vs=pts.map(r=>r.at(i+1)).filter(v=>v!=null);mins[i]=vs.length?Math.min(...vs):0;maxs[i]=vs.length?Math.max(...vs):1;if(maxs[i]>rawMax)rawMax=maxs[i]});
-        const p10=Math.pow(10,Math.floor(Math.log10(rawMax)));
-        const niceUnit=(new Array(1,2,2.5,5,10).find(m=>Math.ceil(rawMax/(m*p10))<=5)||10)*p10;
-        const niceSteps=Math.max(2,Math.ceil(rawMax/niceUnit));
-        const maxV=niceUnit*niceSteps;
-        const fmtY=v=>{if(v===0)return'0';if(v>=10000){const w=Math.round(v/100)/100;return(Number.isInteger(w)?w:w.toFixed(1))+'万'}return v.toLocaleString()};
-        const W=340,H=185,PL=norm?14:44,PR=12,PT=14,PB=24,gw=W-PL-PR,gh=H-PT-PB;
-        const xOf=k=>PL+(pts.length>1?k/(pts.length-1)*gw:gw/2);
-        const yOf=(v,i)=>PT+gh-(norm?(maxs[i]>mins[i]?(v-mins[i])/(maxs[i]-mins[i]):0.5):(v/maxV))*gh;
-        let grid='';
-        if(!norm){for(let g=0;g<=niceSteps;g++){const val=niceUnit*g,y=PT+gh*(1-g/niceSteps);grid+='<line x1="'+PL+'" y1="'+y.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+y.toFixed(1)+'" stroke="var(--line)" stroke-width="1"/><text x="'+(PL-4)+'" y="'+(y+3).toFixed(1)+'" text-anchor="end" font-size="9" fill="var(--sub)">'+fmtY(val)+'</text>'}}
-        else{grid+='<line x1="'+PL+'" y1="'+PT+'" x2="'+(W-PR)+'" y2="'+PT+'" stroke="var(--line)" stroke-dasharray="3"/><line x1="'+PL+'" y1="'+(PT+gh)+'" x2="'+(W-PR)+'" y2="'+(PT+gh)+'" stroke="var(--line)"/>'}
-        const xLbl=new Array(0,Math.floor((pts.length-1)/2),pts.length-1).filter((v,i,a)=>a.indexOf(v)===i).map(k=>'<text x="'+xOf(k)+'" y="'+(H-6)+'" text-anchor="middle" font-size="9" fill="var(--sub)">'+md(pts.at(k).at(0))+'</text>').join('');
-        const guide=RG.pick>=0?'<line x1="'+xOf(RG.pick).toFixed(1)+'" y1="'+PT+'" x2="'+xOf(RG.pick).toFixed(1)+'" y2="'+(PT+gh)+'" stroke="var(--ac2)" stroke-width="1.2" stroke-dasharray="3"/>':'';
-        const lines=act.map(i=>{const c=RC_COL.at(i),ps=new Array();pts.forEach((r,k)=>{if(r.at(i+1)!=null)ps.push(new Array(xOf(k),yOf(r.at(i+1),i),k))});if(!ps.length)return'';const d=ps.map((p,k)=>(k?'L':'M')+p.at(0).toFixed(1)+','+p.at(1).toFixed(1)).join(' ');const dots=ps.map(p=>{const sel=p.at(2)===RG.pick;return'<circle data-pk="'+p.at(2)+'" cx="'+p.at(0).toFixed(1)+'" cy="'+p.at(1).toFixed(1)+'" r="'+(sel?4.5:(ps.length<=35?2.6:1.8))+'" fill="'+(sel?'var(--hd)':c)+'" stroke="'+c+'" stroke-width="'+(sel?2:0)+'" style="cursor:pointer"/>'}).join('');return'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="2" stroke-linejoin="round"/>'+dots}).join('');
-        const hitW=pts.length>1?gw/(pts.length-1):gw;
-        const hits=pts.map((_,k)=>'<rect data-pk="'+k+'" x="'+(xOf(k)-hitW/2).toFixed(1)+'" y="'+PT+'" width="'+hitW.toFixed(1)+'" height="'+gh+'" fill="transparent" style="cursor:pointer"/>').join('');
-        let tip='';
-        if(RG.pick>=0){
-          const pr=pts.at(RG.pick);
-          tip='<div style="padding:2px 6px 6px"><div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:4px">'+fmt(pr.at(0))+'</div><div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px">'+act.map(i=>'<span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+RC_COL.at(i)+';margin-right:4px"></i>'+RN.at(i)+'：<b>'+(pr.at(i+1)!=null?pr.at(i+1).toLocaleString():'-')+'</b></span>').join('')+'</div></div>';
+
+        el.innerHTML=topCard+tabs+body;
+        const re=autoRun=>{if(autoRun)expdAutoPlan();renderSimExpd(el)};
+        el.querySelectorAll('[data-ed]').forEach(dd=>{
+          dd.querySelector('.dd-b').onclick=e=>{e.stopPropagation();const o=dd.classList.contains('on');document.querySelectorAll('.dd.on').forEach(x=>x.classList.remove('on'));if(!o)dd.classList.add('on')};
+          dd.querySelector('.dd-m').onclick=e=>{const it=e.target.closest('[data-v]');if(!it)return;EX_S[dd.dataset.ed][+dd.dataset.idx]=it.dataset.v;re(false)};
+        });
+        $('#ex_tabs').onclick=e=>{const b=e.target.closest('[data-et]');if(b){EX_S.tab=b.dataset.et;re(false)}};
+        $('#ex_pre').onclick=e=>{const b=e.target.closest('[data-pr]');if(b){EX_S.prob=+b.dataset.pr;re(true)}};
+        $('#ex_hrs').onchange=e=>{EX_S.hrs=+e.target.value||24;re(true)};
+        $('#ex_mx').onchange=e=>{EX_S.maxR=+e.target.value||3;re(true)};
+        $('#ex_pr').onchange=e=>{EX_S.prob=+e.target.value||0;re(true)};
+        if(EX_S.tab==='tgt'){
+          el.querySelectorAll('[data-allres]').forEach(b=>b.onclick=()=>{const v=+b.dataset.allres;[0,1,2,3].forEach(j=>EX_S.tgt[j]=v);re(true)});
+          el.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{const k=b.dataset.st,j=+b.dataset.j,d=+b.dataset.dir;EX_S[k][j]=Math.max(0,(+EX_S[k][j]||0)+d);re(true)});
+          $('#ex_rst').onclick=()=>{expdResetCur();re(true)};
+          ['cur','tgt'].forEach(k=>el.querySelectorAll('[data-'+k+']').forEach(inp=>inp.onchange=e=>{EX_S[k][+e.target.dataset[k]]=Math.max(0,+e.target.value||0);re(true)}));
+        }else if(EX_S.tab==='sim'){
+          $('#ex_dn').onchange=e=>{EX_S.days=+e.target.value||0;re(false)};
+          $('#ex_rn').onchange=e=>{EX_S.runs=+e.target.value||0;re(false)};
+        }else{
+          $('#ex_evlist').onclick=e=>{const b=e.target.closest('[data-evi]');if(!b)return;const idx=+b.dataset.evi,p=EX_S.selEv.indexOf(idx);p<0?EX_S.selEv.push(idx):EX_S.selEv.splice(p,1);expdSyncEv();re(true)};
+          $('#ex_ev0').onclick=()=>{EX_S.selEv=[];EX_S.ev=[0,0,0,0,0,0,0];re(true)};
+          ['ev','dy','mo'].forEach(k=>el.querySelectorAll('[data-'+k+']').forEach(inp=>inp.onchange=e=>{EX_S[k][+e.target.dataset[k]]=Math.max(0,+e.target.value||0);re(true)}));
         }
-        const last=raw.at(-1),prev=raw.length>1?raw.at(-2):null;
-        const prevLbl=prev?fmt(prev.at(0))+'比':'比較対象なし';
-        const spanBar='<div class="chips" style="margin-bottom:6px" id="rspan">'+new Array(new Array('3m','直近3ヶ月'),new Array('1y','1年'),new Array('all','全期間')).map(([k,l])=>'<button class="chip'+(RG.span===k?' on':'')+'" data-sp="'+k+'">'+l+'</button>').join('')+'</div>';
-        el.innerHTML=modeBar+spanBar
-        +'<div class="card" style="padding:10px 8px 8px">'+tip+'<svg id="rsvg" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block">'+grid+guide+xLbl+lines+hits+'</svg>'+(norm?'<div class="sub" style="text-align:right;padding:2px 6px 0">※単位が異なる資源と道具を同時表示中のため相対比率で描画</div>':'')+'</div>'
-        +itemBar
-        +'<h2>最新の所持数（'+fmt(last.at(0))+'の記録）</h2><div class="card"><table><tr><th>項目</th><th>現在数</th><th>'+prevLbl+'</th></tr>'
-        +act.map(i=>{const cur=last.at(i+1),prv=prev?prev.at(i+1):null,df=cur!=null&&prv!=null?cur-prv:null;return'<tr><td><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+RC_COL.at(i)+';margin-right:6px"></i>'+RN.at(i)+'</td><td>'+(cur!=null?cur.toLocaleString():'-')+'</td><td style="color:'+(df>0?'var(--ok)':(df<0?'#c0392b':'var(--sub)'))+'">'+(df==null?'-':(df>0?'+':'')+df.toLocaleString())+'</td></tr>'}).join('')
-        +'</table></div>';
-        bindCommon();
-        $('#rspan').onclick=e=>{if(e.target.dataset.sp){RG.span=e.target.dataset.sp;RG.pick=-1;renderGraph(el)}};
-        $('#rsvg').onclick=e=>{const p=e.target.closest('[data-pk]');if(p){const idx=+p.dataset.pk;RG.pick=RG.pick===idx?-1:idx;renderGraph(el)}};
       }
 
-      /* 錬結シミュレーター */
+      /* 錬結シミュレーター（#t3） */
       const REN_M=[
         [39,'前田藤四郎',0,0,1,1],[47,'五虎退',0,0,1,1],[61,'愛染国俊',0,0,1,1],
         [11,'今剣',0,0,1,2],[41,'秋田藤四郎',0,0,1,2],
@@ -679,14 +834,23 @@
         const ownSw=SW.filter(s=>s.own).sort((a,b)=>a.no-b.no);
         const swOpts='<option value="">対象刀剣を選択（自動計算）</option>'+ownSw.map(s=>'<option value="'+esc(s.n)+'"'+(RN_S.sw===s.n?' selected':'')+'>No.'+s.no+' '+esc(s.n+(s.sh?'・極':''))+(s.g&&s.g.at(0)?'（乱舞'+s.g.at(0)+'）':'')+'</option>').join('');
         const stLbl=['打撃','統率','機動','衝力'];
+        const stShort=['打','統','機','衝'];
+        const stSticky='position:sticky;left:0;z-index:1;background:var(--hd);border-right:1px solid var(--line);white-space:nowrap';
         const rows=REN_M.map((m,i)=>{
           const u=RN_S.use.at(i)||0;
           const vals=[m.at(2),m.at(3),m.at(4),m.at(5)];
-          const stTxt=vals.map((v,j)=>v?'<span class="b" style="margin-right:2px">'+stLbl.at(j)+'+'+v+'</span>':'').join('');
-          return'<tr style="'+(u>0?'background:color-mix(in srgb,var(--ac2) 12%,transparent)':'')+'"><td style="white-space:nowrap"><b>'+esc(m.at(1))+'</b><div style="margin-top:2px">'+stTxt+'</div></td>'
-          +'<td style="width:54px"><input type="number" min="0" inputmode="numeric" data-hv="'+i+'" value="'+esc(RN_S.have.at(i))+'" placeholder="∞" style="padding:4px 5px;text-align:center;font-size:12px"></td>'
-          +'<td style="width:92px;white-space:nowrap"><div style="display:flex;align-items:center;justify-content:flex-end;gap:3px"><button type="button" class="btn" data-dec="'+i+'" style="padding:3px 8px">-</button><span style="min-width:20px;text-align:center;font-weight:700">'+u+'</span><button type="button" class="btn" data-inc="'+i+'" style="padding:3px 8px">+</button></div></td></tr>';
+          const stCells=vals.map(v=>'<td style="text-align:center;padding:5px 3px;font-size:12.5px;'+(v?'font-weight:700;color:var(--navy)':'color:var(--sub);opacity:.45')+'">'+(v?'+'+v:'-')+'</td>').join('');
+          return'<tr style="'+(u>0?'background:color-mix(in srgb,var(--ac2) 12%,transparent)':'')+'"><td style="'+stSticky+';padding:5px 6px;font-size:13px"><b>'+esc(m.at(1))+'</b></td>'
+          +stCells
+          +'<td style="width:44px;padding:4px 3px"><input type="number" min="0" inputmode="numeric" data-hv="'+i+'" value="'+esc(RN_S.have.at(i))+'" placeholder="∞" style="padding:3px 2px;text-align:center;font-size:12px"></td>'
+          +'<td style="width:76px;padding:4px 4px;white-space:nowrap"><div style="display:flex;align-items:center;justify-content:flex-end;gap:2px"><button type="button" class="btn" data-dec="'+i+'" style="padding:2px 7px">-</button><span style="min-width:18px;text-align:center;font-weight:700;font-size:13px">'+u+'</span><button type="button" class="btn" data-inc="'+i+'" style="padding:2px 7px">+</button></div></td></tr>';
         }).join('');
+        const picked=REN_M.map((m,i)=>({n:m.at(1),u:RN_S.use.at(i)||0})).filter(x=>x.u>0);
+        const optH=picked.length
+          ?'<h2>選択中の素材（最適解・合計 '+tot+'振り）</h2>'
+          +'<div class="card" style="padding:10px 12px;display:flex;flex-wrap:wrap;gap:6px">'
+          +picked.map(x=>'<span class="b" style="font-size:12.5px;padding:4px 10px"><b>'+esc(x.n)+'</b> ×'+x.u+'振り</span>').join('')
+          +'</div>':'';
         el.innerHTML='<div class="card">'
         +'<div class="row" style="align-items:center"><select id="rnsw">'+swOpts+'</select></div>'
         +'<table style="margin-top:4px"><tr><th>項目</th>'+stLbl.map(l=>'<th>'+l+'</th>').join('')+'</tr>'
@@ -697,8 +861,9 @@
         +'<div class="row" style="margin-top:10px;margin-bottom:0"><button type="button" class="chip on" id="rnsolve" style="flex:2;text-align:center;padding:8px">最適解を自動計算</button><button type="button" class="btn" id="rnclr">選択リセット</button></div>'
         +(RN_S.msg?'<div class="sub" style="margin-top:6px;color:var(--navy);font-weight:600">'+esc(RN_S.msg)+'</div>':'')
         +'</div>'
+        +optH
         +'<h2>素材刀剣一覧（合計 '+tot+'振り選択中）</h2>'
-        +'<div class="card" style="padding:8px;overflow-x:auto"><table><tr><th>素材刀剣 / 上昇値</th><th style="text-align:center">所持</th><th>選択数</th></tr>'+rows+'</table></div>';
+        +'<div class="card" style="padding:6px;overflow-x:auto"><table style="border-collapse:separate;border-spacing:0"><tr><th style="'+stSticky+';z-index:2;padding:5px 6px">素材刀剣</th>'+stShort.map(l=>'<th style="text-align:center;padding:5px 3px;min-width:26px">'+l+'</th>').join('')+'<th style="text-align:center;padding:5px 3px">所持</th><th style="text-align:right;padding:5px 6px">選択</th></tr>'+rows+'</table></div>';
         $('#rnsw').onchange=e=>{renPickSw(e.target.value);renderSimRen(el)};
         el.querySelectorAll('[data-tg]').forEach(inp=>inp.onchange=e=>{RN_S.tgt[+e.target.dataset.tg]=Math.max(0,+e.target.value||0);RN_S.msg='';renderSimRen(el)});
         el.querySelectorAll('[data-hv]').forEach(inp=>inp.onchange=e=>{const v=e.target.value.trim();RN_S.have[+e.target.dataset.hv]=v===''?'':Math.max(0,Math.floor(+v||0))});
@@ -708,29 +873,123 @@
         $('#rnclr').onclick=()=>{RN_S.use.fill(0);RN_S.msg='';renderSimRen(el)};
       }
 
-      /* シミュレーター（共通切り替え枠） */
-      const SM={cur:'exp'};
-      const SIMS=[
-        {id:'exp',n:'経験値・周回',render:null},
-        {id:'expd',n:'遠征',render:null},
-        {id:'btl',n:'戦闘',render:null},
-        {id:'ren',n:'錬結',render:renderSimRen}
-      ];
-      function simInit(){
-        const s=SIMS.find(x=>x.id===SM.cur)||SIMS.at(0);
-        const tabs=SIMS.map(x=>'<button class="chip'+(x.id===s.id?' on':'')+'" data-sm="'+x.id+'">'+x.n+'</button>').join('');
-        $('#t3').innerHTML='<div class="chips" id="smtabs">'+tabs+'</div><div id="smbody"></div>';
-        $('#smtabs').onclick=e=>{if(e.target.dataset.sm){SM.cur=e.target.dataset.sm;simInit()}};
-        const body=$('#smbody');
-        if(s.render){s.render(body)}
-        else{body.innerHTML='<div class="card"><b>'+s.n+'シミュレーター</b><div class="sub" style="margin-top:4px">準備中です。機能を追加するとここに表示されます。</div></div>'}
-      }
+      /* 道具一覧（#t4） */
       const TOOLS=[{id:'graph',n:'推移グラフ',d:'資源・札・便利道具の移り変わり',ic:'<path d="M4 19V5M4 19h16M7 15l4-5 3 3 5-7"/>',render:renderGraph},{id:'rec',n:'収集',d:'回想・場面・景趣の回収記録',ic:'<rect x="4" y="5" width="16" height="14" rx="3"/><path d="M4 16l5-5 4 4 3-3 4 4"/>',render:renderRec}],TL={cur:''};
       function tools(){const t=TOOLS.find(x=>x.id==TL.cur);if(t&&t.render){$('#t4').innerHTML='<div class="row"><button class="btn" id="tb">◀ 道具一覧</button></div><div id="tbody"></div>';$('#tb').onclick=()=>{TL.cur='';tools()};t.render($('#tbody'));return}
       $('#t4').innerHTML='<div class="card"><div class="sub">グラフや収集の記録を、ここにまとめています。</div></div>'+TOOLS.map(x=>'<div class="card tool'+(x.render?'':' soon')+'" data-tool="'+x.id+'"><div class="ti"><svg viewBox="0 0 24 24">'+x.ic+'</svg></div><div><b>'+x.n+'</b><span class="sub">'+x.d+'</span></div>'+(x.render?'':'<span class="b" style="margin-left:auto">準備中</span>')+'</div>').join('')}
       $('#t4').onclick=e=>{const c=e.target.closest('[data-tool]');if(c){const t=TOOLS.find(x=>x.id==c.dataset.tool);if(t&&t.render){TL.cur=t.id;tools()}}};
-      today();dexInit();cal();simInit();tools();show(0);
 
+      /* 推移グラフ */
+      const RN=new Array('木炭','玉鋼','冷却材','砥石','小判','依頼札','手伝い札','富士札','松札','竹札','梅札','仙人団子','幕の内弁当','一口団子','手紙一式','旅装束','旅道具','遠征呼び戻し鳩','修行呼び戻し鳩','蘇言機');
+      const RC_COL=new Array('#78350f','#f59e0b','#0284c7','#64748b','#b45309','#2f4aa0','#dc2626','#7c3aed','#0d9488','#65a30d','#db2777','#ea580c','#ca8a04','#e11d48','#4f46e5','#0891b2','#059669','#2563eb','#9333ea','#94a3b8');
+      const RG={on:new Set(new Array(0,1,2,3)),span:'3m',mode:'all',more:false,resOpen:false,pick:-1};
+      function renderGraph(el){
+        const raw=(U.res||new Array());
+        if(!raw.length){el.innerHTML='<div class="card"><div class="sub">資源メモのデータがありません。Excelを更新して反映してください。</div></div>';return}
+        const resIdx=new Array(0,1,2,3),defIdx=new Array(4,5,6),extIdx=new Array(7,8,9,10,11,12,13,14,15,16,17,18,19);
+        const allResOn=resIdx.every(i=>RG.on.has(i));
+        const act=[...RG.on].sort((a,b)=>a-b);
+        const chipH=i=>'<button class="chip'+(RG.on.has(i)?' on':'')+'" data-ri="'+i+'" style="'+(RG.on.has(i)?'background:'+RC_COL.at(i)+';box-shadow:none':'')+'"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+(RG.on.has(i)?'#fff':RC_COL.at(i))+';margin-right:4px"></i>'+RN.at(i)+'</button>';
+        const modeBar='<div class="chips" style="margin-bottom:6px" id="rmode">'+new Array(new Array('all','推移グラフ'),new Array('month','月毎の記録')).map(([k,l])=>'<button class="chip'+(RG.mode===k?' on':'')+'" data-md="'+k+'">'+l+'</button>').join('')+'</div>';
+        const resBtn='<button class="chip'+(allResOn?' on':'')+'" id="rallres" style="'+(allResOn?'background:#0f766e;box-shadow:none':'')+'"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+(allResOn?'#fff':'#0f766e')+';margin-right:4px"></i>資源</button>';
+        const resToggle='<button class="chip" id="rresopen">'+(RG.resOpen?'▲ 資源を閉じる':'▼ 資源を個別選択')+'</button>';
+        const itemBar='<div class="chips" style="flex-wrap:wrap;overflow:visible" id="rchips">'+resBtn+defIdx.map(chipH).join('')+resToggle+(RG.resOpen?resIdx.map(chipH).join(''):'')+'<button class="chip" id="rmore">'+(RG.more?'▲ 他の道具を閉じる':'＋ 他の道具を表示（13種）')+'</button>'+(RG.more?extIdx.map(chipH).join(''):'')+'</div>';
+        const bindCommon=()=>{
+          $('#rmode').onclick=e=>{if(e.target.dataset.md){RG.mode=e.target.dataset.md;RG.pick=-1;renderGraph(el)}};
+          $('#rallres').onclick=()=>{if(resIdx.every(i=>RG.on.has(i))){resIdx.forEach(i=>RG.on.delete(i))}else{resIdx.forEach(i=>RG.on.add(i))}renderGraph(el)};
+          $('#rresopen').onclick=()=>{RG.resOpen=!RG.resOpen;renderGraph(el)};
+          $('#rmore').onclick=()=>{RG.more=!RG.more;renderGraph(el)};
+          $('#rchips').onclick=e=>{const b=e.target.closest('[data-ri]');if(b){const idx=+b.dataset.ri;RG.on.has(idx)?RG.on.delete(idx):RG.on.add(idx);renderGraph(el)}};
+        };
+        if(RG.mode==='month'){
+          const mp=new Map();
+          raw.forEach(r=>mp.set(r.at(0).slice(0,7),r));
+          const mRows=[...mp.values()];
+          const rev=mRows.slice().reverse();
+          const stTh='position:sticky;left:0;z-index:2;background:var(--hd);border-right:1px solid var(--line);white-space:nowrap';
+          const stTd='position:sticky;left:0;z-index:1;background:var(--hd);border-right:1px solid var(--line);white-space:nowrap';
+          const tbl=rev.map((r,idx)=>{
+            const prev=idx+1<rev.length?rev.at(idx+1):null;
+            const ym=r.at(0).slice(0,4)+'/'+ +r.at(0).slice(5,7)+'月';
+            const cells=act.map(i=>{
+              const cur=r.at(i+1),prv=prev?prev.at(i+1):null,df=cur!=null&&prv!=null?cur-prv:null;
+              const dfH=df==null?'<div class="sub">-</div>':'<div style="font-size:10.5px;color:'+(df>0?'var(--ok)':(df<0?'#c0392b':'var(--sub)'))+'">'+(df>0?'+':'')+df.toLocaleString()+'</div>';
+              return'<td style="white-space:nowrap">'+(cur!=null?cur.toLocaleString():'-')+dfH+'</td>';
+            }).join('');
+            return'<tr><td style="'+stTd+'"><b>'+ym+'</b><div class="sub">'+md(r.at(0))+'時点</div></td>'+cells+'</tr>';
+          }).join('');
+          el.innerHTML=modeBar+itemBar
+          +'<h2>月毎の所持数と前月比</h2><div class="card" style="overflow-x:auto;padding:8px"><table style="border-collapse:separate;border-spacing:0"><tr><th style="'+stTh+'">年月</th>'+act.map(i=>'<th style="white-space:nowrap"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+RC_COL.at(i)+';margin-right:4px"></i>'+RN.at(i)+'</th>').join('')+'</tr>'+tbl+'</table></div>';
+          bindCommon();
+          return;
+        }
+        const cut=RG.span==='all'?'':iso(new Date(Date.now()-(RG.span==='3m'?90:365)*864e5));
+        const ds=cut?raw.filter(r=>r.at(0)>=cut):raw;
+        const pts=ds.length>=2?ds:raw.slice(-2);
+        if(RG.pick>=pts.length)RG.pick=-1;
+        const norm=act.length>1&&act.some(i=>i<=3)&&act.some(i=>i>3);
+        let rawMax=1;const mins={},maxs={};
+        act.forEach(i=>{const vs=pts.map(r=>r.at(i+1)).filter(v=>v!=null);mins[i]=vs.length?Math.min(...vs):0;maxs[i]=vs.length?Math.max(...vs):1;if(maxs[i]>rawMax)rawMax=maxs[i]});
+        const p10=Math.pow(10,Math.floor(Math.log10(rawMax)));
+        const niceUnit=(new Array(1,2,2.5,5,10).find(m=>Math.ceil(rawMax/(m*p10))<=5)||10)*p10;
+        const niceSteps=Math.max(2,Math.ceil(rawMax/niceUnit));
+        const maxV=niceUnit*niceSteps;
+        const fmtY=v=>{if(v===0)return'0';if(v>=10000){const w=Math.round(v/100)/100;return(Number.isInteger(w)?w:w.toFixed(1))+'万'}return v.toLocaleString()};
+        const W=340,H=185,PL=norm?14:44,PR=12,PT=14,PB=24,gw=W-PL-PR,gh=H-PT-PB;
+        const xOf=k=>PL+(pts.length>1?k/(pts.length-1)*gw:gw/2);
+        const yOf=(v,i)=>PT+gh-(norm?(maxs[i]>mins[i]?(v-mins[i])/(maxs[i]-mins[i]):0.5):(v/maxV))*gh;
+        let grid='';
+        if(!norm){for(let g=0;g<=niceSteps;g++){const val=niceUnit*g,y=PT+gh*(1-g/niceSteps);grid+='<line x1="'+PL+'" y1="'+y.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+y.toFixed(1)+'" stroke="var(--line)" stroke-width="1"/><text x="'+(PL-4)+'" y="'+(y+3).toFixed(1)+'" text-anchor="end" font-size="9" fill="var(--sub)">'+fmtY(val)+'</text>'}}
+        else{grid+='<line x1="'+PL+'" y1="'+PT+'" x2="'+(W-PR)+'" y2="'+PT+'" stroke="var(--line)" stroke-dasharray="3"/><line x1="'+PL+'" y1="'+(PT+gh)+'" x2="'+(W-PR)+'" y2="'+(PT+gh)+'" stroke="var(--line)"/>'}
+        const xLbl=new Array(0,Math.floor((pts.length-1)/2),pts.length-1).filter((v,i,a)=>a.indexOf(v)===i).map(k=>'<text x="'+xOf(k)+'" y="'+(H-6)+'" text-anchor="middle" font-size="9" fill="var(--sub)">'+md(pts.at(k).at(0))+'</text>').join('');
+        const guide=RG.pick>=0?'<line x1="'+xOf(RG.pick).toFixed(1)+'" y1="'+PT+'" x2="'+xOf(RG.pick).toFixed(1)+'" y2="'+(PT+gh)+'" stroke="var(--ac2)" stroke-width="1.2" stroke-dasharray="3"/>':'';
+        const lines=act.map(i=>{const c=RC_COL.at(i),ps=new Array();pts.forEach((r,k)=>{if(r.at(i+1)!=null)ps.push(new Array(xOf(k),yOf(r.at(i+1),i),k))});if(!ps.length)return'';const d=ps.map((p,k)=>(k?'L':'M')+p.at(0).toFixed(1)+','+p.at(1).toFixed(1)).join(' ');const dots=ps.map(p=>{const sel=p.at(2)===RG.pick;return'<circle data-pk="'+p.at(2)+'" cx="'+p.at(0).toFixed(1)+'" cy="'+p.at(1).toFixed(1)+'" r="'+(sel?4.5:(ps.length<=35?2.6:1.8))+'" fill="'+(sel?'var(--hd)':c)+'" stroke="'+c+'" stroke-width="'+(sel?2:0)+'" style="cursor:pointer"/>'}).join('');return'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="2" stroke-linejoin="round"/>'+dots}).join('');
+        const hitW=pts.length>1?gw/(pts.length-1):gw;
+        const hits=pts.map((_,k)=>'<rect data-pk="'+k+'" x="'+(xOf(k)-hitW/2).toFixed(1)+'" y="'+PT+'" width="'+hitW.toFixed(1)+'" height="'+gh+'" fill="transparent" style="cursor:pointer"/>').join('');
+        let tip='';
+        if(RG.pick>=0){
+          const pr=pts.at(RG.pick);
+          tip='<div style="padding:2px 6px 6px"><div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:4px">'+fmt(pr.at(0))+'</div><div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px">'+act.map(i=>'<span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+RC_COL.at(i)+';margin-right:4px"></i>'+RN.at(i)+'：<b>'+(pr.at(i+1)!=null?pr.at(i+1).toLocaleString():'-')+'</b></span>').join('')+'</div></div>';
+        }
+        const last=raw.at(-1),prev=raw.length>1?raw.at(-2):null;
+        const prevLbl=prev?fmt(prev.at(0))+'比':'比較対象なし';
+        const spanBar='<div class="chips" style="margin-bottom:6px" id="rspan">'+new Array(new Array('3m','直近3ヶ月'),new Array('1y','1年'),new Array('all','全期間')).map(([k,l])=>'<button class="chip'+(RG.span===k?' on':'')+'" data-sp="'+k+'">'+l+'</button>').join('')+'</div>';
+        el.innerHTML=modeBar+spanBar
+        +'<div class="card" style="padding:10px 8px 8px">'+tip+'<svg id="rsvg" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block">'+grid+guide+xLbl+lines+hits+'</svg>'+(norm?'<div class="sub" style="text-align:right;padding:2px 6px 0">※単位が異なる資源と道具を同時表示中のため相対比率で描画</div>':'')+'</div>'
+        +itemBar
+        +'<h2>最新の所持数（'+fmt(last.at(0))+'の記録）</h2><div class="card"><table><tr><th>項目</th><th>現在数</th><th>'+prevLbl+'</th></tr>'
+        +act.map(i=>{const cur=last.at(i+1),prv=prev?prev.at(i+1):null,df=cur!=null&&prv!=null?cur-prv:null;return'<tr><td><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+RC_COL.at(i)+';margin-right:6px"></i>'+RN.at(i)+'</td><td>'+(cur!=null?cur.toLocaleString():'-')+'</td><td style="color:'+(df>0?'var(--ok)':(df<0?'#c0392b':'var(--sub)'))+'">'+(df==null?'-':(df>0?'+':'')+df.toLocaleString())+'</td></tr>'}).join('')
+        +'</table></div>';
+        bindCommon();
+        $('#rspan').onclick=e=>{if(e.target.dataset.sp){RG.span=e.target.dataset.sp;RG.pick=-1;renderGraph(el)}};
+        $('#rsvg').onclick=e=>{const p=e.target.closest('[data-pk]');if(p){const idx=+p.dataset.pk;RG.pick=RG.pick===idx?-1:idx;renderGraph(el)}};
+      }
+
+      /* 収集（回想・場面・景趣） */
+      const RC={tab:'rec',f:'all',q:''},done=new Set(U.rc);
+      function renderRec(el){
+        el.innerHTML='<div class="chips" id="rtab"></div><div id="rbody"></div>';
+        $('#rtab').onclick=e=>{if(e.target.dataset.t){RC.tab=e.target.dataset.t;recTab()}};
+        recTab();
+      }
+      function recTab(){
+        $('#rtab').innerHTML=[['rec','回想'],['scene','場面'],['keishu','景趣']].map(t=>'<button class="chip'+(RC.tab==t[0]?' on':'')+'" data-t="'+t[0]+'">'+t[1]+'</button>').join('');
+        if(RC.tab!=='rec'){
+          const lbl=RC.tab==='scene'?'場面':'景趣';
+          $('#rbody').innerHTML='<div class="card"><div class="sub">'+lbl+'のデータ連携は準備中です。</div></div>';
+          return;
+        }
+        const n=M.rec.length,d=M.rec.filter(r=>done.has(r[0])).length;
+        $('#rbody').innerHTML='<div class="card"><div class="big">'+d+' / '+n+'</div><div class="sub">回収率 '+Math.round(d/n*100)+'%</div><div class="bar2" style="margin-top:8px"><i style="width:'+d/n*100+'%"></i></div></div><input id="rq" placeholder="名前・刀剣男士・合戦場で検索" style="margin-bottom:8px"><div class="chips" id="rf"></div><div class="card" style="padding:0" id="rl"></div>';
+        $('#rq').value=RC.q;
+        $('#rq').oninput=e=>{RC.q=e.target.value;rec()};
+        $('#rf').onclick=e=>{if(e.target.dataset.f){RC.f=e.target.dataset.f;rec()}};
+        rec();
+      }
+      function rec(){const q=RC.q.trim();$('#rf').innerHTML=[['all','すべて'],['no','未回収'],['yes','回収済']].map(c=>'<button class="chip'+(RC.f==c[0]?' on':'')+'" data-f="'+c[0]+'">'+c[1]+'</button>').join('');
+      $('#rl').innerHTML=M.rec.filter(r=>(RC.f=='all'||(RC.f=='yes')==done.has(r[0]))&&(!q||r.slice(1).join(' ').includes(q))).map(r=>'<div class="it" style="cursor:default"><div class="ic" style="background:'+(done.has(r[0])?'var(--ok)':'var(--sub)')+'">'+(done.has(r[0])?'✓':r[0])+'</div><div class="m"><b>'+esc(r[1]||'（未入力）')+'</b><span class="sub">#'+r[0]+(r[3]?' ・ '+esc(r[3]):'')+(r[4]?' ・ '+esc(r[4]):'')+'</span><div class="sub">'+esc(r[2]||'')+'</div></div></div>').join('')||'<div class="sub" style="padding:14px">該当なし</div>'}
+
+      today();dexInit();cal();simInit();tools();show(0);      
       // ポップアップ外・×ボタンで閉じる
       $('#sheet').onclick=e=>{if(e.target.id==='sheet'||e.target.closest('.xbtn'))$('#sheet').classList.remove('on')};
 
