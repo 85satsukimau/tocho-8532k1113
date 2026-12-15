@@ -223,6 +223,9 @@
         input{font-size:16px}
         .chip{font-size:13px;padding:5.5px 12px}
       }
+      .diff-g{display:inline-flex;align-items:center;gap:2px;padding:2px 2.5px;background:#dddcd6;transform:skewX(-21deg);vertical-align:middle}
+      .diff-g i{display:inline-block;width:8px;height:12px;background:transparent}
+      .diff-g i.on{background:var(--dc)}
     </style>
   </head>
   
@@ -232,7 +235,7 @@
         <span id="pt"></span>
         <small id="ps"></small>
       </div>
-      <small id="pv_ver">v1.1.32</small>
+      <small id="pv_ver">v1.1.33</small>
     </header>
     
     <main>
@@ -280,7 +283,9 @@
       // 2つの日付（yyyy-mm-dd）の間の日数を計算する
       const days=(a,b)=>Math.round((pd(b)-pd(a))/864e5),
             // HTMLの特殊文字（&, <, >, "）を安全な表示用文字に置き換える
-            esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+            esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+            numC=v=>v===''||v==null?'':(+String(v).replace(/,/g,'')).toLocaleString(),
+            unC=v=>+String(v==null?'':v).replace(/,/g,'')||0;
       // 今日の日付（yyyy-mm-dd）を取得して定数Tに入れる
       const T=iso(new Date()),
             // 曜日を漢字1文字で取り出すための一覧（0:日 〜 6:土）
@@ -464,6 +469,7 @@
       const EXP_RK=[['S',1.2,1.25],['一騎打ちS',1,1.25],['A-S',1.2,1.125],['A',1.2,1],['B',1,0.625],['C',1,0.375],['敗北',0.8,0]];
       const EXP_KI=[['なし',1],['絶好調/好調(50~100)',1.3],['普通(20~49)',1.2],['疲労(10~19)',1.15],['重疲労/疲労困憊(0~9)',1.05]];
       const EXP_FN=['鍔・月下梅樹透図','鍔・双鶴図','三所物・菊','三所物・獅子','獅子螺鈿鞍','南蛮銅具足','曜変天目','鍔・赤銅地勝虫図','鍔・鳳凰透図','木彫りの狗児','唐物肩衝茶入 銘初花','風神雷神図屏風','小桜韋威鎧兜'];
+      const EXP_SH={短刀:[35,2000000],脇差:[55,17000000],打刀:[50,15000000],太刀:[45,10000000],大太刀:[35,2000000],槍:[60,30000000],薙刀:[60,20000000],剣:[40,7000000]};
       const EXP_S={
         tab:'info',code:'5-4',laps:15,
         mMul:1,mRk:'A-S',
@@ -495,14 +501,14 @@
         const frags=b.at(8).map((v,j)=>{
           const one=v*(+EXP_S.dMul||1),tot=one*laps;
           return{name:EXP_FN.at(j),one,tot,hr:hrs>0?tot/hrs:0};
-        }).filter(x=>x.one>0);
+        });
         let needExp=0,needLaps=0,needMin=0,key='初';
         const sw=SW.find(x=>x.n===EXP_S.sw);
         if(sw){
           key=expGetKey(sw,EXP_S.isK);
           const tbl=(M.exp||{})[key]||(M.exp||{})['初']||[];
-          const curE=EXP_S.cExp!==''?+EXP_S.cExp:(tbl.at(Math.max(1,+EXP_S.lv||1))||0);
-          const tgtE=EXP_S.tExp!==''?+EXP_S.tExp:(tbl.at(Math.max(1,+EXP_S.tLv||1))||0);
+          const curE=EXP_S.cExp!==''?unC(EXP_S.cExp):(tbl.at(Math.max(1,+EXP_S.lv||1))||0);
+          const tgtE=EXP_S.tExp!==''?unC(EXP_S.tExp):(tbl.at(Math.max(1,+EXP_S.tLv||1))||0);
           needExp=Math.max(0,tgtE-curE);
           needLaps=u1>0?needExp/u1:0;
           needMin=needLaps*min1;
@@ -569,8 +575,8 @@
           +'<div><div class="sub">目標Lv</div><input type="number" min="1" max="99" id="ex_tlv" value="'+EXP_S.tLv+'"></div>'
           +'</div>'
           +'<div class="row" style="gap:6px">'
-          +'<div><div class="sub">現在累積経験値（任意）</div><input type="number" id="ex_cexp" placeholder="自動計算" value="'+EXP_S.cExp+'"></div>'
-          +'<div><div class="sub">目標累積経験値（任意）</div><input type="number" id="ex_texp" placeholder="自動計算" value="'+EXP_S.tExp+'"></div>'
+          +'<div><div class="sub">現在累積経験値（任意）</div><input type="text" inputmode="numeric" id="ex_cexp" placeholder="自動計算" value="'+esc(numC(EXP_S.cExp))+'"></div>'
+          +'<div><div class="sub">目標累積経験値（任意）</div><input type="text" inputmode="numeric" id="ex_texp" placeholder="自動計算" value="'+esc(numC(EXP_S.tExp))+'"></div>'
           +'</div>'
           +(c.sw?'<div style="background:var(--chip);border-radius:12px;padding:9px 11px;margin-top:4px">'
           +'<div class="kv"><span>必要経験値</span><b>'+fN(c.needExp)+'</b></div>'
@@ -581,25 +587,36 @@
         }else if(EXP_S.tab==='res'){
           const rNames=['木炭','玉鋼','冷却材','砥石','依頼札','小判'];
           const isIkyo=String(c.b.at(3)||'').startsWith('異')||String(c.b.at(0)||'').includes('異去');
-          body='<div class="card" style="padding:10px 12px">'
-          +'<div class="row" style="gap:6px;margin-bottom:8px">'
-          +'<div><div class="sub">小判獲得倍率</div><input type="number" step="0.1" id="ex_kmul" value="'+EXP_S.kMul+'" style="padding:4px 8px"></div>'
-          +(isIkyo?'<div><div class="sub">断片ドロップ倍率</div><input type="number" step="0.1" id="ex_dmul" value="'+EXP_S.dMul+'" style="padding:4px 8px"></div>':'')
-          +'</div>'
-          +'<table><tr><th>資源・小判</th><th>1周</th><th>'+c.laps+'周計</th><th>/時間</th></tr>'
-          +c.res.map((r,j)=>'<tr><td>'+rNames.at(j)+'</td><td>'+fN(r.one,1)+'</td><td><b>'+fN(r.tot,1)+'</b></td><td>'+fN(r.hr,1)+'</td></tr>').join('')
-          +'</table>'
-          +(isIkyo&&c.frags.length?'<table style="margin-top:10px"><tr><th>宝物断片</th><th>1周</th><th>'+c.laps+'周計</th><th>/時間</th></tr>'+c.frags.map(f=>'<tr><td>'+esc(f.name)+'</td><td>'+fN(f.one,2)+'</td><td><b>'+fN(f.tot,2)+'</b></td><td>'+fN(f.hr,2)+'</td></tr>').join('')+'</table>':'')
-          +'</div>';
+          if(isIkyo){
+            body='<div class="card" style="padding:10px 12px">'
+            +'<div class="row" style="gap:6px;margin-bottom:8px">'
+            +'<div><div class="sub">断片ドロップ倍率</div><input type="number" step="0.1" id="ex_dmul" value="'+EXP_S.dMul+'" style="padding:4px 8px"></div>'
+            +'</div>'
+            +'<table><tr><th>宝物断片</th><th>1周</th><th>'+c.laps+'周計</th><th>/時間</th></tr>'
+            +c.frags.map(f=>'<tr><td>'+esc(f.name)+'</td><td>'+fN(f.one,2)+'</td><td><b>'+fN(f.tot,2)+'</b></td><td>'+fN(f.hr,2)+'</td></tr>').join('')
+            +'</table></div>';
+          }else{
+            body='<div class="card" style="padding:10px 12px">'
+            +'<div class="row" style="gap:6px;margin-bottom:8px">'
+            +'<div><div class="sub">小判獲得倍率</div><input type="number" step="0.1" id="ex_kmul" value="'+EXP_S.kMul+'" style="padding:4px 8px"></div>'
+            +'</div>'
+            +'<table><tr><th>資源・小判</th><th>1周</th><th>'+c.laps+'周計</th><th>/時間</th></tr>'
+            +c.res.map((r,j)=>'<tr><td>'+rNames.at(j)+'</td><td>'+fN(r.one,1)+'</td><td><b>'+fN(r.tot,1)+'</b></td><td>'+fN(r.hr,1)+'</td></tr>').join('')
+            +'</table></div>';
+          }
        }else{
           const drp=c.b.at(10);
           const spSet=new Set((drp.at(3)+'、'+drp.at(4)).split('、').filter(Boolean));
           const pills=(txt,hl)=>txt.split('、').filter(Boolean).map(n=>'<span class="b'+(hl||spSet.has(n)?' g':'')+'" style="font-size:11px;padding:2px 8px">'+esc(n)+'</span>').join('');
           const sec=(lbl,txt,hl)=>txt?'<div style="padding-top:8px;margin-top:8px;border-top:1px dashed var(--line)"><div class="sub" style="font-weight:700;margin-bottom:5px">'+lbl+'</div><div style="display:flex;flex-wrap:wrap;gap:4px">'+pills(txt,hl)+'</div></div>':'';
+          const dVal=Math.max(0,Math.min(8,parseInt(inf.at(0),10)||0));
+          const barCol=k=>k<2?'#daf17e':(k<5?'#fbee00':'#ffc9oe');
+          const diffH=dVal?'<span class="diff-g" title="難易度 '+dVal+'">'+Array.from({length:8},(_,k)=>'<i'+(k<dVal?' class="on" style="--dc:'+barCol(k)+'"':'')+'></i>').join('')+'</span>':'-';
           body='<div class="card" style="padding:10px 12px">'
           +'<div class="kv"><span>合戦場</span><span>'+esc([c.b.at(0),c.b.at(1),c.b.at(3),c.b.at(2)].filter(Boolean).join(' '))+'</span></div>'
-          +'<div class="kv"><span>難易度 / 目安Lv</span><span>★'+esc(inf.at(0))+' / '+esc(inf.at(1))+'</span></div>'
-          +'<div class="kv"><span>気力減少 / 検非違使</span><span>-'+esc(inf.at(2))+' / '+(c.b.at(11)?'出現':'未確認')+'</span></div>'
+          +'<div class="kv"><span>難易度 / 目安Lv</span><span>'+diffH+' / '+esc(inf.at(1))+'</span></div>'
+          +'<div class="kv"><span>気力減少</span><span>-'+esc(inf.at(2))+'</span></div>'
+          +'<div class="kv"><span>検非違使</span><span>'+(c.b.at(11)?'出現':'未確認')+'</span></div>'
           +'<div class="kv"><span>場所・時間・天候</span><span>'+esc([inf.at(3),inf.at(4),inf.at(5)].filter(Boolean).join(' / '))+'</span></div>'
           +'<div class="kv"><span>馬 / 刀種 / 刀装</span><span>'+esc([inf.at(6),inf.at(7),inf.at(8)].filter(Boolean).join(' / '))+'</span></div>'
           +'<div class="kv" style="border:0"><span>回想番号</span><span>'+esc(inf.at(9)||'なし')+'</span></div>'
@@ -624,12 +641,13 @@
           $('#ex_mmul').onchange=e=>{EXP_S.mMul=+e.target.value||1;re()};
           $('#ex_tgs').onclick=e=>{const b=e.target.closest('[data-tg]');if(b){EXP_S[b.dataset.tg]=!EXP_S[b.dataset.tg];re()}};
         }else if(EXP_S.tab==='char'){
-          bindDd('ex_sw',v=>{EXP_S.sw=v;const s=SW.find(x=>x.n===v);if(s){EXP_S.isK=!!s.sh;EXP_S.lv=s.g&&s.g.at(1)?s.g.at(1):1;EXP_S.cExp=s.g&&s.g.at(2)!=null?s.g.at(2):'';EXP_S.tLv=Math.min(99,EXP_S.lv+5);EXP_S.tExp=''}});
-          $('#ex_isk').onclick=()=>{EXP_S.isK=!EXP_S.isK;EXP_S.cExp='';EXP_S.tExp='';re()};
+          const setShTgt=s=>{const sh=!EXP_S.isK&&s&&EXP_SH[s.t];EXP_S.tLv=sh?sh[0]:Math.min(99,EXP_S.lv+5);EXP_S.tExp=sh?sh[1]:''};
+          bindDd('ex_sw',v=>{EXP_S.sw=v;const s=SW.find(x=>x.n===v);if(s){EXP_S.isK=!!s.sh;EXP_S.lv=s.g&&s.g.at(1)?s.g.at(1):1;EXP_S.cExp=s.g&&s.g.at(2)!=null?s.g.at(2):'';setShTgt(s)}});
+          $('#ex_isk').onclick=()=>{EXP_S.isK=!EXP_S.isK;EXP_S.cExp='';setShTgt(SW.find(x=>x.n===EXP_S.sw));re()};
           $('#ex_lv').onchange=e=>{EXP_S.lv=+e.target.value||1;EXP_S.cExp='';re()};
           $('#ex_tlv').onchange=e=>{EXP_S.tLv=+e.target.value||1;EXP_S.tExp='';re()};
-          $('#ex_cexp').onchange=e=>{EXP_S.cExp=e.target.value;re()};
-          $('#ex_texp').onchange=e=>{EXP_S.tExp=e.target.value;re()};
+          $('#ex_cexp').onchange=e=>{const v=e.target.value.replace(/,/g,'').trim();EXP_S.cExp=v===''?'':Math.max(0,+v||0);re()};
+          $('#ex_texp').onchange=e=>{const v=e.target.value.replace(/,/g,'').trim();EXP_S.tExp=v===''?'':Math.max(0,+v||0);re()};
         }else if(EXP_S.tab==='res'){
           $('#ex_kmul').onchange=e=>{EXP_S.kMul=+e.target.value||1;re()};
           const dm=$('#ex_dmul');if(dm)dm.onchange=e=>{EXP_S.dMul=+e.target.value||1;re()};
@@ -816,8 +834,8 @@
             const unit=j<5?100000:100,uLbl=j<5?'10万':'100';
             return'<div style="padding:8px 0;'+(j<6?'border-bottom:1px solid var(--line)':'')+'">'
             +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px"><b style="font-size:13.5px">'+n+'</b><span class="sub">現在：'+fN(EX_S.cur.at(j))+'</span></div>'
-            +'<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px"><span class="sub" style="width:32px;flex:none">所持</span><input type="number" inputmode="numeric" data-cur="'+j+'" value="'+EX_S.cur.at(j)+'" style="padding:5px 8px;text-align:right;font-size:14px;flex:1;min-width:0">'+stepBtn('cur',j,-unit,'−'+uLbl)+stepBtn('cur',j,unit,'＋'+uLbl)+'</div>'
-            +'<div style="display:flex;align-items:center;gap:6px"><span class="sub" style="width:32px;flex:none">目標</span><input type="number" inputmode="numeric" data-tgt="'+j+'" value="'+EX_S.tgt.at(j)+'" style="padding:5px 8px;text-align:right;font-size:14px;flex:1;min-width:0">'+stepBtn('tgt',j,-unit,'−'+uLbl)+stepBtn('tgt',j,unit,'＋'+uLbl)+'</div>'
+            +'<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px"><span class="sub" style="width:32px;flex:none">所持</span><input type="text" inputmode="numeric" data-cur="'+j+'" value="'+numC(EX_S.cur.at(j))+'" style="padding:5px 8px;text-align:right;font-size:14px;flex:1;min-width:0">'+stepBtn('cur',j,-unit,'−'+uLbl)+stepBtn('cur',j,unit,'＋'+uLbl)+'</div>'
+            +'<div style="display:flex;align-items:center;gap:6px"><span class="sub" style="width:32px;flex:none">目標</span><input type="text" inputmode="numeric" data-tgt="'+j+'" value="'+numC(EX_S.tgt.at(j))+'" style="padding:5px 8px;text-align:right;font-size:14px;flex:1;min-width:0">'+stepBtn('tgt',j,-unit,'−'+uLbl)+stepBtn('tgt',j,unit,'＋'+uLbl)+'</div>'
             +'</div>';
           }).join('');
           body='<div class="card" style="padding:8px 12px">'
@@ -847,9 +865,9 @@
           const bRows=EX_N.map((n,j)=>'<div style="padding:7px 0;'+(j<6?'border-bottom:1px solid var(--line)':'')+'">'
           +'<div style="font-size:13px;font-weight:700;margin-bottom:4px">'+n+'</div>'
           +'<div class="row" style="margin-bottom:0;gap:6px">'
-          +'<div><div class="sub">イベント</div><input type="number" inputmode="numeric" data-ev="'+j+'" value="'+EX_S.ev.at(j)+'" style="padding:5px 6px;text-align:right;font-size:13px"></div>'
-          +'<div><div class="sub">日課(/日)</div><input type="number" inputmode="numeric" data-dy="'+j+'" value="'+EX_S.dy.at(j)+'" style="padding:5px 6px;text-align:right;font-size:13px"></div>'
-          +'<div><div class="sub">月課(/30日)</div><input type="number" inputmode="numeric" data-mo="'+j+'" value="'+EX_S.mo.at(j)+'" style="padding:5px 6px;text-align:right;font-size:13px"></div>'
+          +'<div><div class="sub">イベント</div><input type="text" inputmode="numeric" data-ev="'+j+'" value="'+numC(EX_S.ev.at(j))+'" style="padding:5px 6px;text-align:right;font-size:13px"></div>'
+          +'<div><div class="sub">日課(/日)</div><input type="text" inputmode="numeric" data-dy="'+j+'" value="'+numC(EX_S.dy.at(j))+'" style="padding:5px 6px;text-align:right;font-size:13px"></div>'
+          +'<div><div class="sub">月課(/30日)</div><input type="text" inputmode="numeric" data-mo="'+j+'" value="'+numC(EX_S.mo.at(j))+'" style="padding:5px 6px;text-align:right;font-size:13px"></div>'
           +'</div></div>').join('');
           body='<div class="card" style="padding:8px 12px">'
           +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px"><span class="sub">イベントを選択（複数可・自動合算）</span><button type="button" class="btn" id="ex_ev0" style="padding:4px 9px;font-size:11px">選択解除(0)</button></div>'
@@ -872,14 +890,14 @@
           el.querySelectorAll('[data-allres]').forEach(b=>b.onclick=()=>{const v=+b.dataset.allres;[0,1,2,3].forEach(j=>EX_S.tgt[j]=v);re(true)});
           el.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{const k=b.dataset.st,j=+b.dataset.j,d=+b.dataset.dir;EX_S[k][j]=Math.max(0,(+EX_S[k][j]||0)+d);re(true)});
           $('#ex_rst').onclick=()=>{expdResetCur();re(true)};
-          ['cur','tgt'].forEach(k=>el.querySelectorAll('[data-'+k+']').forEach(inp=>inp.onchange=e=>{EX_S[k][+e.target.dataset[k]]=Math.max(0,+e.target.value||0);re(true)}));
+          ['cur','tgt'].forEach(k=>el.querySelectorAll('[data-'+k+']').forEach(inp=>inp.onchange=e=>{EX_S[k][+e.target.dataset[k]]=Math.max(0,unC(e.target.value));re(true)}));
         }else if(EX_S.tab==='sim'){
           $('#ex_dn').onchange=e=>{EX_S.days=+e.target.value||0;re(false)};
           $('#ex_rn').onchange=e=>{EX_S.runs=+e.target.value||0;re(false)};
         }else{
           $('#ex_evlist').onclick=e=>{const b=e.target.closest('[data-evi]');if(!b)return;const idx=+b.dataset.evi,p=EX_S.selEv.indexOf(idx);p<0?EX_S.selEv.push(idx):EX_S.selEv.splice(p,1);expdSyncEv();re(true)};
           $('#ex_ev0').onclick=()=>{EX_S.selEv=[];EX_S.ev=[0,0,0,0,0,0,0];re(true)};
-          ['ev','dy','mo'].forEach(k=>el.querySelectorAll('[data-'+k+']').forEach(inp=>inp.onchange=e=>{EX_S[k][+e.target.dataset[k]]=Math.max(0,+e.target.value||0);re(true)}));
+          ['ev','dy','mo'].forEach(k=>el.querySelectorAll('[data-'+k+']').forEach(inp=>inp.onchange=e=>{EX_S[k][+e.target.dataset[k]]=Math.max(0,unC(e.target.value));re(true)}));
         }
       }
 
@@ -1156,7 +1174,7 @@
           return;
         }
         const n=M.rec.length,d=M.rec.filter(r=>done.has(r[0])).length;
-        $('#rbody').innerHTML='<div class="card"><div class="big">'+d+' / '+n+'</div><div class="sub">回収率 '+Math.round(d/n*100)+'%</div><div class="bar2" style="margin-top:8px"><i style="width:'+d/n*100+'%"></i></div></div><input id="rq" placeholder="名前・刀剣男士・合戦場で検索" style="margin-bottom:8px"><div class="chips" id="rf"></div><div class="card" style="padding:0" id="rl"></div>';
+        $('#rbody').innerHTML='<div class="card"><div class="big">'+d.toLocaleString()+' / '+n.toLocaleString()+'</div><div class="sub">回収率 '+Math.round(d/n*100)+'%</div><div class="bar2" style="margin-top:8px"><i style="width:'+d/n*100+'%"></i></div></div><input id="rq" placeholder="名前・刀剣男士・合戦場で検索" style="margin-bottom:8px"><div class="chips" id="rf"></div><div class="card" style="padding:0" id="rl"></div>';
         $('#rq').value=RC.q;
         $('#rq').oninput=e=>{RC.q=e.target.value;rec()};
         $('#rf').onclick=e=>{if(e.target.dataset.f){RC.f=e.target.dataset.f;rec()}};
