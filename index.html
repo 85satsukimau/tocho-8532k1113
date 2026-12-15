@@ -226,6 +226,14 @@
       .diff-g{display:inline-flex;align-items:center;gap:2px;padding:2px 2.5px;background:#dddcd6;transform:skewX(-21deg);vertical-align:middle}
       .diff-g i{display:inline-block;width:8px;height:12px;background:transparent}
       .diff-g i.on{background:var(--dc)}
+      .btl-split{display:block}
+      .btl-side-tabs{display:block}
+      @media (min-width:900px){
+        main:has(.btl-split){max-width:1120px}
+        .btl-split{display:grid;grid-template-columns:minmax(360px,430px) minmax(0,1fr);gap:14px;align-items:start}
+        .btl-left{position:sticky;top:72px;max-height:calc(100vh - 150px);overflow-y:auto;padding-right:2px}
+        .btl-tab-team{display:none}
+      }
     </style>
   </head>
   
@@ -235,7 +243,7 @@
         <span id="pt"></span>
         <small id="ps"></small>
       </div>
-      <small id="pv_ver">v1.1.42</small>
+      <small id="pv_ver">v1.1.43</small>
     </header>
     
     <main>
@@ -936,6 +944,46 @@
         cands.slice(0,6).forEach((s,i)=>btlApplySw(i,s.n));
       }
       const btlSlots=s=>!s?0:(s.sh&&s.kx&&s.kx.sl?s.kx.sl:(s.sl||2));
+      const BTL_PRE_KEY='touken_btl_presets_v1';
+      function btlLoadPresets(){
+        try{
+          const arr=JSON.parse(localStorage.getItem(BTL_PRE_KEY)||'[]');
+          return Array.isArray(arr)?arr:[];
+        }catch(_){return[]}
+      }
+      function btlSavePresets(list){
+        try{localStorage.setItem(BTL_PRE_KEY,JSON.stringify(list))}catch(_){}
+      }
+      function btlCloneTeam(){
+        return BTL_S.team.map(u=>({
+          n:u.n||'',
+          lv:+u.lv||1,
+          rnb:+u.rnb||1,
+          ki:u.ki||'絶好調/好調(50~100)',
+          eq:[0,1,2].map(j=>(u.eq&&u.eq.at(j))||''),
+          hs:u.hs||'',
+          tr:u.tr||'',
+          shk:!!u.shk
+        }));
+      }
+      function btlApplyPreset(idx){
+        const p=btlLoadPresets().at(idx);
+        if(!p||!Array.isArray(p.team))return;
+        BTL_S.team=Array.from({length:6},(_,i)=>{
+          const u=p.team.at(i)||{};
+          return{
+            n:u.n||'',
+            lv:+u.lv||1,
+            rnb:+u.rnb||1,
+            ki:u.ki||'絶好調/好調(50~100)',
+            eq:[0,1,2].map(j=>(u.eq&&u.eq.at(j))||''),
+            hs:u.hs||'',
+            tr:u.tr||'',
+            shk:!!u.shk
+          };
+        });
+        BTL_S.activePre=idx;
+      }
       function btlApplySw(slot,name){
         const u=BTL_S.team.at(slot);
         u.n=name;
@@ -1175,42 +1223,60 @@
         +(BTL_S.map==='検非違使'||BTL_S.enMap==='検非違使'?'<button type="button" class="chip'+(BTL_S.kebi7?' on':'')+'" id="bt_kb7" style="padding:2px 8px;font-size:11px">7面以降:'+(BTL_S.kebi7?'◯':'×')+'</button>':'')
         +'</div></div>';
 
+        const isWide=window.innerWidth>=900;
+        const rightTab=isWide&&BTL_S.tab==='team'?'dmg':BTL_S.tab;
+        const presets=btlLoadPresets();
+        const preBar='<div class="card" style="padding:8px 10px;margin-bottom:8px">'
+        +'<div style="display:flex;gap:5px;align-items:center;margin-bottom:'+(presets.length?'6px':'0')+'">'
+        +'<input id="bt_pname" placeholder="編成名（例：6-4周回）" style="padding:4px 8px;font-size:12px;flex:1;min-width:0">'
+        +'<button type="button" class="btn" id="bt_psave" style="padding:4px 10px;font-size:12px;font-weight:700">保存</button>'
+        +'</div>'
+        +(presets.length?'<div class="chips" id="bt_plist" style="flex-wrap:wrap;overflow:visible;margin-bottom:0">'
+          +presets.map((p,idx)=>'<span style="display:inline-flex;align-items:center;gap:2px">'
+            +'<button type="button" class="chip'+(BTL_S.activePre===idx?' on':'')+'" data-pload="'+idx+'" style="padding:3px 9px;font-size:11.5px">'+esc(p.name)+'</button>'
+            +'<button type="button" class="btn" data-pdel="'+idx+'" aria-label="削除" style="padding:1px 5px;font-size:11px;border-radius:999px">×</button>'
+            +'</span>').join('')
+          +'</div>':'<div class="sub">現在の6振り編成に名前を付けて保存できます。</div>')
+        +'</div>';
+
+        const swItems=[['','（未編成）']].concat(SW.filter(s=>s.own).map(s=>[s.n,s.n+(s.sh?'・極':'')]));
+        const troops=(M.eqp||[]).filter(x=>x.at(1)==='troop');
+        const horses=[['','馬なし']].concat((M.eqp||[]).filter(x=>x.at(1)==='horse').map(x=>[x.at(0),x.at(0)]));
+        const treas=[['','宝物なし']].concat((M.eqp||[]).filter(x=>x.at(1)==='treasure').map(x=>[x.at(0),x.at(0)]));
+        const teamHtml=preBar+BTL_S.team.map((u,i)=>{
+          const s=SW.find(x=>x.n===u.n);
+          const cu=s?btlCalcUnit(u,env,false):null;
+          const sl=btlSlots(s);
+          const okTr=[['','刀装なし']].concat(troops.filter(q=>!s||q.at(4).includes(s.t)).map(q=>[q.at(0),q.at(0)]));
+          return'<div class="card" style="padding:9px 11px;margin-bottom:8px;position:relative;z-index:'+(10-i)+'">'
+          +'<div class="row" style="gap:6px;align-items:center;margin-bottom:6px">'
+          +'<span class="b" style="flex:none">'+(i===0?'隊長':'隊員'+(i+1))+'</span>'
+          +'<div style="flex:2">'+btlDd('bt_sw'+i,u.n,u.n||'刀剣を選択',swItems)+'</div>'
+          +(s?'<div style="width:62px;flex:none"><input type="number" min="1" max="99" data-lv="'+i+'" value="'+u.lv+'" style="padding:4px 6px;font-size:12px;text-align:right" title="Lv"></div>':'')
+          +'</div>'
+          +(cu?'<div class="row" style="gap:5px;margin-bottom:5px">'
+            +'<div style="flex:1.2">'+btlDd('bt_ki'+i,u.ki,u.ki.replace(/\(.*\)/,''),Object.keys(BTL_KI).map(x=>[x,x]))+'</div>'
+            +'<div>'+btlDd('bt_hs'+i,u.hs,u.hs||'馬なし',horses)+'</div>'
+            +'<div>'+btlDd('bt_tr'+i,u.tr,u.tr||'宝物なし',treas)+'</div>'
+            +'</div>'
+            +'<div class="row" style="gap:5px;margin-bottom:5px">'
+            +[0,1,2].map(j=>j<sl?'<div>'+btlDd('bt_eq'+i+'_'+j,u.eq.at(j),u.eq.at(j)||'刀装'+(j+1),okTr)+'</div>':'<div class="sub" style="display:grid;place-items:center;border:1px dashed var(--line);border-radius:10px;font-size:11px">枠なし</div>').join('')
+            +'</div>'
+            +'<div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--sub)">'
+            +'<span>機動:<b>'+Math.round(cu.spd)+'</b> / 攻撃:<b>'+Math.round(cu.atk)+'</b> / 防御:<b>'+Math.round(cu.def)+'</b></span>'
+            +'<button type="button" class="chip'+(u.shk?' on':'')+'" data-shk="'+i+'" style="padding:2px 8px;font-size:10.5px">真剣必殺:'+(u.shk?'ON':'OFF')+'</button>'
+            +'</div>':'')
+          +'</div>';
+        }).join('');
+
         const tabs='<div class="chips" id="bt_tabs" style="margin-bottom:8px">'
-        +[['team','部隊編成'],['dmg','ダメージ'],['spd','機動順'],['sim','誉・遠戦順'],['loop','無限周回・気力']].map(([k,l])=>'<button type="button" class="chip'+(BTL_S.tab===k?' on':'')+'" data-t="'+k+'">'+l+'</button>').join('')
+        +[['team','部隊編成'],['dmg','ダメージ'],['spd','機動順'],['sim','誉・遠戦順'],['loop','無限周回・気力']].map(([k,l])=>'<button type="button" class="chip'+(k==='team'?' btl-tab-team':'')+(rightTab===k?' on':'')+'" data-t="'+k+'">'+l+'</button>').join('')
         +'</div>';
 
         let body='';
-        if(BTL_S.tab==='team'){
-          const swItems=[['','（未編成）']].concat(SW.filter(s=>s.own).map(s=>[s.n,s.n+(s.sh?'・極':'')]));
-          const troops=(M.eqp||[]).filter(x=>x.at(1)==='troop');
-          const horses=[['','馬なし']].concat((M.eqp||[]).filter(x=>x.at(1)==='horse').map(x=>[x.at(0),x.at(0)]));
-          const treas=[['','宝物なし']].concat((M.eqp||[]).filter(x=>x.at(1)==='treasure').map(x=>[x.at(0),x.at(0)]));
-          body=BTL_S.team.map((u,i)=>{
-            const s=SW.find(x=>x.n===u.n);
-            const cu=s?btlCalcUnit(u,env,false):null;
-            const sl=btlSlots(s);
-            const okTr=[['','刀装なし']].concat(troops.filter(q=>!s||q.at(4).includes(s.t)).map(q=>[q.at(0),q.at(0)]));
-            return'<div class="card" style="padding:9px 11px;margin-bottom:8px;position:relative;z-index:'+(10-i)+'">'
-            +'<div class="row" style="gap:6px;align-items:center;margin-bottom:6px">'
-            +'<span class="b" style="flex:none">'+(i===0?'隊長':'隊員'+(i+1))+'</span>'
-            +'<div style="flex:2">'+btlDd('bt_sw'+i,u.n,u.n||'刀剣を選択',swItems)+'</div>'
-            +(s?'<div style="width:62px;flex:none"><input type="number" min="1" max="99" data-lv="'+i+'" value="'+u.lv+'" style="padding:4px 6px;font-size:12px;text-align:right" title="Lv"></div>':'')
-            +'</div>'
-            +(cu?'<div class="row" style="gap:5px;margin-bottom:5px">'
-              +'<div style="flex:1.2">'+btlDd('bt_ki'+i,u.ki,u.ki.replace(/\(.*\)/,''),Object.keys(BTL_KI).map(x=>[x,x]))+'</div>'
-              +'<div>'+btlDd('bt_hs'+i,u.hs,u.hs||'馬なし',horses)+'</div>'
-              +'<div>'+btlDd('bt_tr'+i,u.tr,u.tr||'宝物なし',treas)+'</div>'
-              +'</div>'
-              +'<div class="row" style="gap:5px;margin-bottom:5px">'
-              +[0,1,2].map(j=>j<sl?'<div>'+btlDd('bt_eq'+i+'_'+j,u.eq.at(j),u.eq.at(j)||'刀装'+(j+1),okTr)+'</div>':'<div class="sub" style="display:grid;place-items:center;border:1px dashed var(--line);border-radius:10px;font-size:11px">枠なし</div>').join('')
-              +'</div>'
-              +'<div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--sub)">'
-              +'<span>機動:<b>'+Math.round(cu.spd)+'</b> / 攻撃:<b>'+Math.round(cu.atk)+'</b> / 防御:<b>'+Math.round(cu.def)+'</b></span>'
-              +'<button type="button" class="chip'+(u.shk?' on':'')+'" data-shk="'+i+'" style="padding:2px 8px;font-size:10.5px">真剣必殺:'+(u.shk?'ON':'OFF')+'</button>'
-              +'</div>':'')
-            +'</div>';
-          }).join('');
-        }else if(BTL_S.tab==='dmg'){
+        if(rightTab==='team'){
+          body=teamHtml;
+        }else if(rightTab==='dmg'){
           const uItems=units.map((u,idx)=>[String(idx),(u.isEnemy?'[敵] ':'')+u.name]);
           const aU=units.at(BTL_S.atkIdx)||units.at(0);
           const dU=units.at(BTL_S.defIdx)||units.at(1)||units.at(0);
@@ -1228,14 +1294,14 @@
           +'<div class="kv"><span>与ダメージ</span><b style="color:var(--ac2);font-size:16px">'+(dm.min===dm.max?dm.min:dm.min+' 〜 '+dm.max)+'</b></div>'
           +'<div class="kv" style="border:0"><span>本体ダメージ'+(env.is7?'（7面以降適用外）':'')+'</span><b>'+(dm.bodyMin===dm.bodyMax?dm.bodyMin:dm.bodyMin+' 〜 '+dm.bodyMax)+'</b></div>'
           +'</div></div>';
-        }else if(BTL_S.tab==='spd'){
+        }else if(rightTab==='spd'){
           const spdList=units.slice().sort((a,b)=>b.spd-a.spd);
           body='<div class="card" style="padding:8px 10px">'
           +'<div style="font-size:13px;font-weight:700;margin-bottom:6px">戦場 機動順リスト</div>'
           +'<table><tr><th>順</th><th>名前</th><th>機動力</th></tr>'
           +spdList.map((u,k)=>'<tr><td>'+(k+1)+'</td><td style="text-align:left;'+(u.isEnemy?'color:var(--sub)':'font-weight:600')+'">'+(u.isEnemy?'[敵] ':'')+esc(u.name)+'</td><td><b>'+u.spd.toFixed(1)+'</b></td></tr>').join('')
           +'</table></div>';
-        }else if(BTL_S.tab==='sim'){
+        }else if(rightTab==='sim'){
           const trials=30,mvpCnt=new Map(allies.map(a=>[a.name,0])),dmgSum=new Map(allies.map(a=>[a.name,0]));
           let lastRes=null;
           for(let t=0;t<trials;t++){
@@ -1305,7 +1371,9 @@
           +'</div>';
         }
 
-        el.innerHTML=envCard+tabs+body;
+        el.innerHTML=isWide
+          ?'<div class="btl-split"><div class="btl-left">'+teamHtml+'</div><div class="btl-side-tabs">'+envCard+tabs+body+'</div></div>'
+          :envCard+tabs+body;
         const re=()=>renderSimBtl(el);
         const bindDd=(id,fn)=>{const d=$('#'+id);if(!d)return;d.querySelector('.dd-b').onclick=e=>{e.stopPropagation();const o=d.classList.contains('on');document.querySelectorAll('.dd.on').forEach(x=>x.classList.remove('on'));if(!o)d.classList.add('on')};d.querySelector('.dd-m').onclick=e=>{const it=e.target.closest('[data-v]');if(it){fn(it.dataset.v);re()}}};
         bindDd('bt_map',v=>{BTL_S.map=v;BTL_S.r74='auto';const tmp=btlEnv();BTL_S.enMap=v.startsWith('7-4')?btlResolve74(tmp).eff:btlToEnMap(v);BTL_S.atkIdx=0;BTL_S.defIdx=allies.length});
@@ -1315,22 +1383,44 @@
         bindDd('bt_efm',v=>{BTL_S.enFm=v});
         if($('#bt_kb7'))$('#bt_kb7').onclick=()=>{BTL_S.kebi7=!BTL_S.kebi7;re()};
         $('#bt_tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b){BTL_S.tab=b.dataset.t;re()}};
-        if(BTL_S.tab==='team'){
+        if(isWide||rightTab==='team'){
+          if($('#bt_psave'))$('#bt_psave').onclick=()=>{
+            const list=btlLoadPresets();
+            const raw=($('#bt_pname').value||'').trim();
+            const name=raw||'編成'+(list.length+1);
+            const dup=list.findIndex(x=>x.name===name);
+            const rec={name,team:btlCloneTeam()};
+            if(dup>=0){list[dup]=rec;BTL_S.activePre=dup}
+            else{list.push(rec);BTL_S.activePre=list.length-1}
+            btlSavePresets(list);
+            re();
+          };
+          el.querySelectorAll('[data-pload]').forEach(b=>b.onclick=()=>{btlApplyPreset(+b.dataset.pload);re()});
+          el.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>{
+            const idx=+b.dataset.pdel;
+            const list=btlLoadPresets();
+            list.splice(idx,1);
+            btlSavePresets(list);
+            if(BTL_S.activePre===idx)BTL_S.activePre=-1;
+            else if(BTL_S.activePre>idx)BTL_S.activePre--;
+            re();
+          });
           for(let i=0;i<6;i++){
-            bindDd('bt_sw'+i,v=>{btlApplySw(i,v)});
-            bindDd('bt_ki'+i,v=>{BTL_S.team[i].ki=v});
-            bindDd('bt_hs'+i,v=>{BTL_S.team[i].hs=v});
-            bindDd('bt_tr'+i,v=>{BTL_S.team[i].tr=v});
-            [0,1,2].forEach(j=>bindDd('bt_eq'+i+'_'+j,v=>{BTL_S.team[i].eq[j]=v}));
+            bindDd('bt_sw'+i,v=>{BTL_S.activePre=-1;btlApplySw(i,v)});
+            bindDd('bt_ki'+i,v=>{BTL_S.activePre=-1;BTL_S.team[i].ki=v});
+            bindDd('bt_hs'+i,v=>{BTL_S.activePre=-1;BTL_S.team[i].hs=v});
+            bindDd('bt_tr'+i,v=>{BTL_S.activePre=-1;BTL_S.team[i].tr=v});
+            [0,1,2].forEach(j=>bindDd('bt_eq'+i+'_'+j,v=>{BTL_S.activePre=-1;BTL_S.team[i].eq[j]=v}));
           }
-          el.querySelectorAll('[data-lv]').forEach(inp=>inp.onchange=e=>{BTL_S.team[+e.target.dataset.lv].lv=Math.max(1,Math.min(99,+e.target.value||1));re()});
-          el.querySelectorAll('[data-shk]').forEach(b=>b.onclick=()=>{const i=+b.dataset.shk;BTL_S.team[i].shk=!BTL_S.team[i].shk;re()});
-        }else if(BTL_S.tab==='dmg'){
+          el.querySelectorAll('[data-lv]').forEach(inp=>inp.onchange=e=>{BTL_S.activePre=-1;BTL_S.team[+e.target.dataset.lv].lv=Math.max(1,Math.min(99,+e.target.value||1));re()});
+          el.querySelectorAll('[data-shk]').forEach(b=>b.onclick=()=>{const i=+b.dataset.shk;BTL_S.activePre=-1;BTL_S.team[i].shk=!BTL_S.team[i].shk;re()});
+        }
+        if(rightTab==='dmg'){
           bindDd('bt_atk',v=>{BTL_S.atkIdx=+v});
           bindDd('bt_def',v=>{BTL_S.defIdx=+v});
           $('#bt_nt').onclick=()=>{BTL_S.nitou=!BTL_S.nitou;re()};
-        }else if(BTL_S.tab==='spd'){
-        }else if(BTL_S.tab==='sim'){
+        }else if(rightTab==='spd'){
+        }else if(rightTab==='sim'){
           $('#bt_rerun').onclick=()=>re();
         }else{
           $('#bt_laps').onchange=e=>{BTL_S.laps=Math.max(1,Math.min(100,+e.target.value||20));re()};
