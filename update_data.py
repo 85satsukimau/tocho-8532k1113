@@ -177,7 +177,38 @@ if '資源メモ' in wb.sheetnames:
             res.append([d] + vals)
     res.sort(key=lambda x: x[0])
 
-### ---------------- 戦闘シミュレーター用（敵・装備・乱舞） ----------------
+# ---------------- 戦場マップ・敵部隊編成（戦闘シミュレーター用） ----------------
+b_maps = []
+if '戦場マップ' in wb.sheetnames:
+    ws_m = wb['戦場マップ']
+    for r in range(2, ws_m.max_row + 1):
+        mp = norm(ws_m.cell(r, 1).value)
+        nd = norm(ws_m.cell(r, 2).value)
+        if mp and nd:
+            b_maps.append([
+                mp, nd, norm(ws_m.cell(r, 3).value) or '',
+                int(float(ws_m.cell(r, 4).value or 0)),
+                norm(ws_m.cell(r, 5).value) or '',
+                norm(ws_m.cell(r, 6).value) or '',
+                norm(ws_m.cell(r, 7).value) or ''
+            ])
+
+b_enm = []
+if '敵部隊編成' in wb.sheetnames:
+    ws_e = wb['敵部隊編成']
+    for r in range(2, ws_e.max_row + 1):
+        mp = norm(ws_e.cell(r, 1).value)
+        nd = norm(ws_e.cell(r, 2).value)
+        if mp and nd:
+            b_enm.append([
+                mp, nd, norm(ws_e.cell(r, 3).value) or '',
+                [norm(ws_e.cell(r, c).value) or '' for c in range(4, 10)],
+                int(float(ws_e.cell(r, 10).value or 0)),
+                int(float(ws_e.cell(r, 11).value or 0)),
+                norm(ws_e.cell(r, 12).value) or ''
+            ])
+
+# ---------------- 戦闘シミュレーター用（敵・装備・乱舞） ----------------
 enemies = []
 if '敵シミュレーター用' in wb.sheetnames:
   ew = wb['敵シミュレーター用']
@@ -244,7 +275,7 @@ if '敵一覧' in wb.sheetnames:
 if len(sw) < 100 or len(ev) < 100 or len(rec) < 100: sys.exit(f'データ件数が少なすぎます（刀剣{len(sw)}・予定{len(ev)}・回想{len(rec)}）。Excelの列構成が変わっていないか確認してください。')
 
 start_date = dt(wb['本丸情報']['B3'].value) if '本丸情報' in wb.sheetnames else None
-MASTER = dict(sw=sw, ev=ev, rec=rec, btl=btl, exp=exp_tbl, enm=enemies, eqp=equips, rnb=ranbu_st)
+MASTER = dict(sw=sw, ev=ev, rec=rec, btl=btl, exp=exp_tbl, bmap=b_maps, benm=b_enm)
 MINE = dict(own=own, got=got, gr=gr, tg=tg, rc=rc, kgot=kgot, cf=cfm, res=res, start=start_date)   # 自分のゲームデータ（非公開）
 dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':'), default=str).replace('</', '<\\/')
 
