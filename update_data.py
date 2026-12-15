@@ -81,7 +81,7 @@ for r in R:
     s['tl'] = [None if fm else cv(w.cell(r, 14).value), lastO]
     kr = rows.get(nn + '・極')
     if kr and w.cell(kr, 9).value == '極':
-        s['kx'] = dict(d=dt(w.cell(kr, 7).value), st=stats(kr), u=1 if w.cell(kr, 4).value == '未' else 0)
+        s['kx'] = dict(d=dt(w.cell(kr, 7).value), sl=w.cell(kr, 13).value, st=stats(kr), u=1 if w.cell(kr, 4).value == '未' else 0)
     sw.append(s)
     if kr and dt(w.cell(kr, 8).value): kgot[nn] = dt(w.cell(kr, 8).value)
     if w.cell(r, 1).value is True: own.append(nn)
@@ -153,7 +153,7 @@ for r in range(3, b_ws.max_row + 1):
     info = [cv(b_ws.cell(r, c).value) for c in range(45, 55)]
     drops = [norm(b_ws.cell(r, c).value) or '' for c in (55, 57, 59, 56, 58, 60)]
     kebi = 1 if b_ws.cell(r, 61).value is True else 0
-    btl.append([era, area, name, code, m_exp, b_exp, round(masu * sp, 4), res, frag, info, drops, kebi])
+    btl.append([era, area, name, code, m_exp, b_exp, round(masu * sp, 4), res, frag, info, drops, kebi, masu])
 
 e_ws = wb['必要経験値']
 exp_tbl = {}
