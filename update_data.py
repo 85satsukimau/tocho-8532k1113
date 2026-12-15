@@ -271,12 +271,47 @@ if '敵一覧' in wb.sheetnames:
     sts[3] = sts[3] if sts[3] is not None else dspd
     enm_all[eid] = [mp, nm, st, '敵' + tp, lv or dlv, eqs, sts]
 
+### ---------------- 部隊編成（戦闘シミュレーター用） ----------------
+def ki_band(v):
+    s = norm(v) or ''
+    if s in ('絶好調/好調(50~100)', '普通(20~49)', '疲労(10~19)', '重疲労/疲労困憊(0~9)'):
+        return s
+    n = num(v)
+    if n is None:
+        return '絶好調/好調(50~100)'
+    return '絶好調/好調(50~100)' if n >= 50 else ('普通(20~49)' if n >= 20 else ('疲労(10~19)' if n >= 10 else '重疲労/疲労困憊(0~9)'))
+
+presets = []
+if '部隊編成' in wb.sheetnames:
+    pw = wb['部隊編成']
+    by_name = {}
+    for r in range(2, pw.max_row + 1):
+        pname = norm(pw.cell(r, 1).value)
+        if not pname:
+            continue
+        slot = max(1, min(6, num(pw.cell(r, 2).value) or 1)) - 1
+        sw_name = norm(pw.cell(r, 3).value) or ''
+        g = gr.get(sw_name)
+        if pname not in by_name:
+            by_name[pname] = [{'n': '', 'lv': 1, 'rnb': 1, 'ki': '絶好調/好調(50~100)', 'eq': ['', '', ''], 'hs': '', 'tr': '', 'shk': False} for _ in range(6)]
+            presets.append({'name': pname, 'team': by_name[pname]})
+        by_name[pname][slot] = {
+            'n': sw_name,
+            'lv': (g[1] if g and g[1] is not None else 1),
+            'rnb': (g[0] if g and g[0] is not None else 1),
+            'ki': ki_band(pw.cell(r, 4).value),
+            'eq': [norm(pw.cell(r, c).value) or '' for c in (5, 6, 7)],
+            'hs': norm(pw.cell(r, 8).value) or '',
+            'tr': norm(pw.cell(r, 9).value) or '',
+            'shk': False
+        }
+
 ### ---------------- 簡易チェック ----------------
 if len(sw) < 100 or len(ev) < 100 or len(rec) < 100: sys.exit(f'データ件数が少なすぎます（刀剣{len(sw)}・予定{len(ev)}・回想{len(rec)}）。Excelの列構成が変わっていないか確認してください。')
 
 start_date = dt(wb['本丸情報']['B3'].value) if '本丸情報' in wb.sheetnames else None
 MASTER = dict(sw=sw, ev=ev, rec=rec, btl=btl, exp=exp_tbl, bmap=b_maps, benm=b_enm, enm=enemies, eqp=equips, rnb=ranbu_st)
-MINE = dict(own=own, got=got, gr=gr, tg=tg, rc=rc, kgot=kgot, cf=cfm, res=res, start=start_date)   # 自分のゲームデータ（非公開）
+MINE = dict(own=own, got=got, gr=gr, tg=tg, rc=rc, kgot=kgot, cf=cfm, res=res, start=start_date, presets=presets)   # 自分のゲームデータ（非公開）
 dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':'), default=str).replace('</', '<\\/')
 
 # ---------------- HTML のデータ部分だけ差し替え ----------------
