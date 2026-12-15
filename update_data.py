@@ -216,6 +216,30 @@ if '乱舞レベル' in wb.sheetnames:
     if lv_r:
       ranbu_st[lv_r] = [int(rw.cell(r, c).value or 0) for c in range(2, 10)]
 
+enm_all = {}
+if '敵一覧' in wb.sheetnames:
+  aw = wb['敵一覧']
+  raw_e = []
+  for r in range(3, aw.max_row + 1):
+    eid = norm(aw.cell(r, 1).value)
+    if not eid: continue
+    raw_e.append([eid, norm(aw.cell(r, 3).value) or '', norm(aw.cell(r, 4).value) or '',
+      norm(aw.cell(r, 5).value) or '初', norm(aw.cell(r, 6).value) or '',
+      num(aw.cell(r, 7).value), [norm(aw.cell(r, c).value) or '' for c in (10, 11, 12)],
+      [num(aw.cell(r, c).value) for c in range(15, 23)] + [norm(aw.cell(r, 23).value) or '単']])
+  avg = {}
+  for row in raw_e:
+    k = (row[1], row[4])
+    if row[7][1] is not None:
+      avg.setdefault(k, []).append((row[5] or 50, row[7][1], row[7][2] or 30, row[7][3] or 30))
+  for eid, mp, nm, st, tp, lv, eqs, sts in raw_e:
+    defs = avg.get((mp, tp)) or [(99 if mp.startswith('8-') else 50, 40, 40, 40)]
+    dlv, datk, ddef, dspd = defs[0]
+    sts[1] = sts[1] if sts[1] is not None else datk
+    sts[2] = sts[2] if sts[2] is not None else ddef
+    sts[3] = sts[3] if sts[3] is not None else dspd
+    enm_all[eid] = [mp, nm, st, '敵' + tp, lv or dlv, eqs, sts]
+
 ### ---------------- 簡易チェック ----------------
 if len(sw) < 100 or len(ev) < 100 or len(rec) < 100: sys.exit(f'データ件数が少なすぎます（刀剣{len(sw)}・予定{len(ev)}・回想{len(rec)}）。Excelの列構成が変わっていないか確認してください。')
 
