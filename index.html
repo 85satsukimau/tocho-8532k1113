@@ -235,7 +235,7 @@
         <span id="pt"></span>
         <small id="ps"></small>
       </div>
-      <small id="pv_ver">v1.1.39</small>
+      <small id="pv_ver">v1.1.40</small>
     </header>
     
     <main>
@@ -924,7 +924,7 @@
       };
       const BTL_ENM_MAPS=['1～5面','6-1','6-2','6-3','6-4','7-1','7-2','7-3','7-4長距離','7-4中距離','7-4短距離','8-1','8-2','8-3','8-4','異去','検非違使','演練','大阪城','拡充・普','拡充・難','拡充・超難','秘宝・超難','連隊戦・夏','連隊戦・冬_昼','連隊戦・冬_夜'];
       const BTL_S={
-        init:false,tab:'team',map:'6-1',enMap:'6-1',kebi7:false,myFm:'横隊',enFm:'方陣',
+        init:false,tab:'team',map:'6-1',r74:'auto',enMap:'6-1',kebi7:false,myFm:'横隊',enFm:'方陣',
         atkIdx:0,defIdx:6,nitou:false,laps:20,rankS:true,
         team:Array.from({length:6},()=>({n:'',lv:60,rnb:1,ki:'絶好調/好調(50~100)',eq:['','',''],hs:'',tr:'',shk:false}))
       };
@@ -945,6 +945,13 @@
         u.rnb=s.g&&s.g.at(0)?s.g.at(0):1;
         const sl=btlSlots(s);
         u.eq=[0,1,2].map(j=>j<sl?(u.eq.at(j)||''):'');
+      }
+      function btlResolve74(env){
+        const us=BTL_S.team.map(u=>btlCalcUnit(u,env,false)).filter(Boolean);
+        const totRec=us.reduce((a,u)=>a+(+u.tot.at(5)||0),0);
+        const autoR=totRec<=319?'7-4長距離':(totRec<=499?'7-4中距離':'7-4短距離');
+        const eff=BTL_S.r74==='auto'?autoR:BTL_S.r74;
+        return{totRec,autoR,eff};
       }
       function btlEnv(){
         const m=BTL_S.map;
@@ -1090,11 +1097,19 @@
         const btlDd=(id,cur,lbl,items)=>'<div class="dd" id="'+id+'"><button type="button" class="dd-b" style="padding:4px 7px;font-size:12px"><span>'+esc(lbl)+'</span><i>▾</i></button><div class="dd-m">'+items.map(([v,t])=>'<div data-v="'+esc(v)+'"'+(v===cur?' class="on"':'')+'>'+esc(t)+'</div>').join('')+'</div></div>';
         const infoMaps=(M.btl||[]).map(x=>[x.at(3),[x.at(3),x.at(2)].filter(Boolean).join(' ')]);
 
+        const is74=env.m.startsWith('7-4');
+        const r74=is74?btlResolve74(env):null;
+        const effMap=r74?r74.eff:env.m;
+        const r74Bar=is74?'<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:6px;padding:6px 8px;background:var(--chip);border-radius:10px">'
+          +'<span class="sub" style="font-weight:700">7-4ルート(偵察:'+r74.totRec+')：</span>'
+          +[['auto','自動('+r74.autoR.replace('7-4','')+')'],['7-4長距離','長距離'],['7-4中距離','中距離'],['7-4短距離','短距離']].map(([k,l])=>'<button type="button" class="chip'+(BTL_S.r74===k?' on':'')+'" data-r74="'+k+'" style="padding:2px 8px;font-size:11px">'+l+'</button>').join('')
+          +'</div>':'';
         const envCard='<div class="card" style="padding:10px 12px;position:relative;z-index:6">'
         +'<div class="row" style="gap:6px;margin-bottom:6px">'
         +'<div style="flex:1.1"><div class="sub">合戦場（戦場情報）</div>'+btlDd('bt_map',BTL_S.map,BTL_S.map,infoMaps.length?infoMaps:BTL_ENM_MAPS.map(x=>[x,x]))+'</div>'
         +'<div style="flex:1.1"><div class="sub">出現敵（敵参照）</div>'+btlDd('bt_emap',BTL_S.enMap,BTL_S.enMap,BTL_ENM_MAPS.map(x=>[x,x]))+'</div>'
         +'</div>'
+        +r74Bar
         +'<div class="row" style="gap:6px;margin-bottom:6px">'
         +'<div><div class="sub">自陣形</div>'+btlDd('bt_mfm',BTL_S.myFm,BTL_S.myFm,Object.keys(BTL_FM).map(x=>[x,x]))+'</div>'
         +'<div><div class="sub">敵陣形</div>'+btlDd('bt_efm',BTL_S.enFm,BTL_S.enFm,Object.keys(BTL_FM).map(x=>[x,x]))+'</div>'
@@ -1228,7 +1243,8 @@
         el.innerHTML=envCard+tabs+body;
         const re=()=>renderSimBtl(el);
         const bindDd=(id,fn)=>{const d=$('#'+id);if(!d)return;d.querySelector('.dd-b').onclick=e=>{e.stopPropagation();const o=d.classList.contains('on');document.querySelectorAll('.dd.on').forEach(x=>x.classList.remove('on'));if(!o)d.classList.add('on')};d.querySelector('.dd-m').onclick=e=>{const it=e.target.closest('[data-v]');if(it){fn(it.dataset.v);re()}}};
-        bindDd('bt_map',v=>{BTL_S.map=v;BTL_S.enMap=btlToEnMap(v);BTL_S.atkIdx=0;BTL_S.defIdx=allies.length});
+        bindDd('bt_map',v=>{BTL_S.map=v;BTL_S.r74='auto';const tmp=btlEnv();BTL_S.enMap=v.startsWith('7-4')?btlResolve74(tmp).eff:btlToEnMap(v);BTL_S.atkIdx=0;BTL_S.defIdx=allies.length});
+        el.querySelectorAll('[data-r74]').forEach(b=>b.onclick=()=>{BTL_S.r74=b.dataset.r74;const tmp=btlEnv();BTL_S.enMap=btlResolve74(tmp).eff;BTL_S.atkIdx=0;BTL_S.defIdx=allies.length;re()});
         bindDd('bt_emap',v=>{BTL_S.enMap=v;BTL_S.atkIdx=0;BTL_S.defIdx=allies.length});
         bindDd('bt_mfm',v=>{BTL_S.myFm=v});
         bindDd('bt_efm',v=>{BTL_S.enFm=v});
