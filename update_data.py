@@ -275,7 +275,7 @@ if '敵一覧' in wb.sheetnames:
 if len(sw) < 100 or len(ev) < 100 or len(rec) < 100: sys.exit(f'データ件数が少なすぎます（刀剣{len(sw)}・予定{len(ev)}・回想{len(rec)}）。Excelの列構成が変わっていないか確認してください。')
 
 start_date = dt(wb['本丸情報']['B3'].value) if '本丸情報' in wb.sheetnames else None
-MASTER = dict(sw=sw, ev=ev, rec=rec, btl=btl, exp=exp_tbl, bmap=b_maps, benm=b_enm)
+MASTER = dict(sw=sw, ev=ev, rec=rec, btl=btl, exp=exp_tbl, bmap=b_maps, benm=b_enm, enm=enemies, eqp=equips, rnb=ranbu_st)
 MINE = dict(own=own, got=got, gr=gr, tg=tg, rc=rc, kgot=kgot, cf=cfm, res=res, start=start_date)   # 自分のゲームデータ（非公開）
 dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':'), default=str).replace('</', '<\\/')
 
