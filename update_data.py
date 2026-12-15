@@ -177,13 +177,50 @@ if '資源メモ' in wb.sheetnames:
             res.append([d] + vals)
     res.sort(key=lambda x: x[0])
 
-# ---------------- 簡易チェック ----------------
-if len(sw) < 100 or len(ev) < 100 or len(rec) < 100:
-    sys.exit(f'データ件数が少なすぎます（刀剣{len(sw)}・予定{len(ev)}・回想{len(rec)}）。Excelの列構成が変わっていないか確認してください。')
+### ---------------- 戦闘シミュレーター用（敵・装備・乱舞） ----------------
+enemies = []
+if '敵シミュレーター用' in wb.sheetnames:
+  ew = wb['敵シミュレーター用']
+  for r in range(3, ew.max_row + 1):
+    eid = norm(ew.cell(r, 1).value)
+    if not eid: continue
+    enemies.append([
+      eid,
+      norm(ew.cell(r, 3).value) or '',
+      norm(ew.cell(r, 5).value) or '初',
+      norm(ew.cell(r, 7).value) or '',
+      num(ew.cell(r, 8).value) or 1,
+      [norm(ew.cell(r, c).value) or '' for c in (11, 12, 13)],
+      [num(ew.cell(r, c).value) for c in range(16, 24)] + [norm(ew.cell(r, 24).value) or '単']
+    ])
+
+equips = []
+if '装備' in wb.sheetnames:
+  qw = wb['装備']
+  for r in range(3, qw.max_row + 1):
+    qn = norm(qw.cell(r, 4).value)
+    if not qn: continue
+    cat = 'troop' if r <= 38 else ('horse' if r <= 61 else 'treasure')
+    ok_t = [qw.cell(2, c).value for c in range(14, 22) if qw.cell(r, c).value == '◯']
+    equips.append([
+      qn, cat, norm(qw.cell(r, 2).value) or '',
+      [float(qw.cell(r, c).value or 0) for c in range(5, 13)],
+      ok_t
+    ])
+
+ranbu_st = {}
+if '乱舞レベル' in wb.sheetnames:
+  rw = wb['乱舞レベル']
+  for r in range(3, rw.max_row + 1):
+    lv_r = num(rw.cell(r, 1).value)
+    if lv_r:
+      ranbu_st[lv_r] = [int(rw.cell(r, c).value or 0) for c in range(2, 10)]
+
+### ---------------- 簡易チェック ----------------
+if len(sw) < 100 or len(ev) < 100 or len(rec) < 100: sys.exit(f'データ件数が少なすぎます（刀剣{len(sw)}・予定{len(ev)}・回想{len(rec)}）。Excelの列構成が変わっていないか確認してください。')
 
 start_date = dt(wb['本丸情報']['B3'].value) if '本丸情報' in wb.sheetnames else None
-
-MASTER = dict(sw=sw, ev=ev, rec=rec, btl=btl, exp=exp_tbl)               # 公開しても困らない部分
+MASTER = dict(sw=sw, ev=ev, rec=rec, btl=btl, exp=exp_tbl, enm=enemies, eqp=equips, rnb=ranbu_st)
 MINE = dict(own=own, got=got, gr=gr, tg=tg, rc=rc, kgot=kgot, cf=cfm, res=res, start=start_date)   # 自分のゲームデータ（非公開）
 dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':'), default=str).replace('</', '<\\/')
 
