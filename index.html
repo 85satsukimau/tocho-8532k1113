@@ -72,7 +72,7 @@
         .selbtn small{
           color:var(--ac2);font-size:11px;flex:none}
       .chips{
-        display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;padding:2px 1px 4px}
+        display:flex;gap:6px;overflow-x:auto;margin-bottom:4px;padding:10px 12px 16px;margin:-8px -10px 4px}
         .chip{
           flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4.5px 11px;font:inherit;font-size:12.5px;letter-spacing:.03em}
         .chip.on{
@@ -228,12 +228,10 @@
       .diff-g i.on{background:var(--dc)}
       .btl-split{display:block}
       .btl-side-tabs{display:block}
-      @media (min-width:900px){
-        main:has(.btl-split){max-width:1120px}
-        .btl-split{display:grid;grid-template-columns:minmax(360px,430px) minmax(0,1fr);gap:14px;align-items:start}
-        .btl-left{position:sticky;top:72px;max-height:calc(100vh - 150px);overflow-y:auto;padding-right:2px}
-        .btl-tab-team{display:none}
-      }
+      main:has(.btl-split.wide){max-width:1120px}
+      .btl-split.wide{display:grid;grid-template-columns:minmax(320px,410px) minmax(0,1fr);gap:14px;align-items:start}
+      .btl-split.wide .btl-left{position:sticky;top:72px;max-height:calc(100vh - 150px);overflow-y:auto;padding:12px 18px 28px;margin:-12px -18px 0}
+      .btl-split.wide .btl-tab-team{display:none}
     </style>
   </head>
   
@@ -243,7 +241,7 @@
         <span id="pt"></span>
         <small id="ps"></small>
       </div>
-      <small id="pv_ver">v1.1.43</small>
+      <small id="pv_ver">v1.1.44</small>
     </header>
     
     <main>
@@ -931,10 +929,10 @@
         敵薙刀:[0.35,0.2,0.35,1,0.8,1,1,0.6,1,1]
       };
       const BTL_ENM_MAPS=['1～5面','6-1','6-2','6-3','6-4','7-1','7-2','7-3','7-4長距離','7-4中距離','7-4短距離','8-1','8-2','8-3','8-4','異去','検非違使','演練','大阪城','拡充・普','拡充・難','拡充・超難','秘宝・超難','連隊戦・夏','連隊戦・冬_昼','連隊戦・冬_夜'];
-      const BTL_S={
-        init:false,tab:'team',map:'6-1',r74:'auto',enMap:'6-1',kebi7:false,myFm:'横隊',enFm:'方陣',
-        atkIdx:0,defIdx:6,nitou:false,laps:20,rankS:true,
-        team:Array.from({length:6},()=>({n:'',lv:60,rnb:1,ki:'絶好調/好調(50~100)',eq:['','',''],hs:'',tr:'',shk:false}))
+      const BTL_S = {
+        init: false, tab: 'team', map: '6-1', r74: 'auto', enMap: '6-1', kebi7: false, myFm: '横隊', enFm: '方陣',
+        atkIdx: 0, defIdx: 6, nitou: false, laps: 20, rankS: true, activePre: -1,
+        team: Array.from({ length: 6 }, () => ({ n: '', lv: 60, rnb: 1, ki: '絶好調/好調(50~100)', eq: ['', '', ''], hs: '', tr: '', shk: false }))
       };
       const btlToEnMap=m=>/^[1-5]-/.test(m)?'1～5面':(BTL_ENM_MAPS.find(x=>x===m||m.startsWith(x))||'1～5面');
       function btlInitTeam(){
@@ -1133,48 +1131,48 @@
         const rank=eAlive===0?(!aDmg?'S':'A'):(eAlive<=2?'B':'C');
         return{A,E,mvp,rank};
       }
-      function btlNormMapKey(m){
-    if(m==='7-4長距離')return'7-4-長';
-    if(m==='7-4中距離')return'7-4-中';
-    if(m==='7-4短距離')return'7-4-短';
-    return m.replace(/（.*）/g,'');
-  }
-      function btlPickNext(trans){
-    if(!trans)return'';
-    const opts=String(trans).split(',').map(s=>s.trim()).filter(Boolean).map(tok=>{
-      const p=tok.split(':');
-      return{to:p[0].trim(),w:p[1]!=null&&!isNaN(+p[1])?+p[1]:1};
-    });
-    if(!opts.length)return'';
-    const sum=opts.reduce((a,x)=>a+x.w,0);
-    let r=Math.random()*sum;
-    for(const o of opts){r-=o.w;if(r<=0)return o.to}
-    return opts[opts.length-1].to;
-  }
-      function btlRollRoute(mapKey){
-    const rows=(M.bmap||[]).filter(x=>x[0]===mapKey);
-    if(!rows.length)return[];
-    const byNode=new Map(rows.map(x=>[x[1],x]));
-    let cur=byNode.has('START')?'START':rows[0][1];
-    const visited=[],guard=new Set();
-    while(cur&&!guard.has(cur)){
-      guard.add(cur);
-      const row=byNode.get(cur);
-      if(!row)break;
-      if(row[2]==='戦闘'||row[2]==='ボス')visited.push(row);
-      cur=btlPickNext(row[5]);
-    }
-    return visited;
-  }
+      function btlNormMapKey(m) {
+        if (m === '7-4長距離') return '7-4-長';
+        if (m === '7-4中距離') return '7-4-中';
+        if (m === '7-4短距離') return '7-4-短';
+        return m.replace(/（.*）/g, '');
+      }
+      function btlPickNext(trans) {
+        if (!trans) return '';
+        const opts = String(trans).split(',').map(s => s.trim()).filter(Boolean).map(tok => {
+          const p = tok.split(':');
+          return { to: p[0].trim(), w: p[1] != null && !isNaN(+p[1]) ? +p[1] : 1 };
+        });
+        if (!opts.length) return '';
+        const sum = opts.reduce((a, x) => a + x.w, 0);
+        let r = Math.random() * sum;
+        for (const o of opts) { r -= o.w; if (r <= 0) return o.to }
+        return opts[opts.length - 1].to;
+      }
+      function btlRollRoute(mapKey) {
+        const rows = (M.bmap || []).filter(x => x[0] === mapKey);
+        if (!rows.length) return [];
+        const byNode = new Map(rows.map(x => [x[1], x]));
+        let cur = byNode.has('START') ? 'START' : rows[0][1];
+        const visited = [], guard = new Set();
+        while (cur && !guard.has(cur)) {
+          guard.add(cur);
+          const row = byNode.get(cur);
+          if (!row) break;
+          if (row[2] === '戦闘' || row[2] === 'ボス') visited.push(row);
+          cur = btlPickNext(row[5]);
+        }
+        return visited;
+      }
       function btlBuildNodeEnemies(mapKey,node,totalHp,totalTrp,env){
-    const cands=(M.benm||[]).filter(x=>x[0]===mapKey&&x[1]===node);
-    if(!cands.length)return[];
-    const pick=cands[Math.floor(Math.random()*cands.length)];
-    const names=(pick[3]||[]).filter(Boolean);
-    const cnt=Math.max(1,names.length);
-    const avgHp=Math.max(1,Math.round((pick[4]||totalHp||180)/cnt));
-    const avgTrp=Math.max(0,Math.round((pick[5]||totalTrp||60)/cnt));
-    return names.map(raw=>{
+      const cands=(M.benm||[]).filter(x=>x[0]===mapKey&&x[1]===node);
+      if(!cands.length)return[];
+      const pick=cands[Math.floor(Math.random()*cands.length)];
+      const names=(pick[3]||[]).filter(Boolean);
+      const cnt=Math.max(1,names.length);
+      const avgHp=Math.max(1,Math.round((pick[4]||totalHp||180)/cnt));
+      const avgTrp=Math.max(0,Math.round((pick[5]||totalTrp||60)/cnt));
+      return names.map(raw=>{
       const baseType=raw.split('_')[0].replace(/\(.*\)/g,'');
       const eType=baseType.startsWith('敵')?baseType:'敵'+baseType;
       const lv=mapKey.startsWith('8-')?80:(mapKey.startsWith('7-')?65:50);
@@ -1185,7 +1183,18 @@
       return u;
     });
   }
-      function renderSimBtl(el){
+        const BTL_WIDE_PX = 620;
+        const btlIsWide = () => window.innerWidth >= BTL_WIDE_PX;
+        let btlWasWide = btlIsWide();
+        window.addEventListener('resize', () => {
+          const nowWide = btlIsWide();
+          if (nowWide !== btlWasWide) {
+            btlWasWide = nowWide;
+            const body = $('#smbody');
+            if (SM.cur === 'btl' && body) renderSimBtl(body);
+          }
+        });
+      function renderSimBtl(el) {
         btlInitTeam();
         const env=btlEnv();
         const mBase=env.m.replace(/（.*）|長距離|中距離|短距離/g,'');
@@ -1223,7 +1232,7 @@
         +(BTL_S.map==='検非違使'||BTL_S.enMap==='検非違使'?'<button type="button" class="chip'+(BTL_S.kebi7?' on':'')+'" id="bt_kb7" style="padding:2px 8px;font-size:11px">7面以降:'+(BTL_S.kebi7?'◯':'×')+'</button>':'')
         +'</div></div>';
 
-        const isWide=window.innerWidth>=900;
+        const isWide = btlIsWide();
         const rightTab=isWide&&BTL_S.tab==='team'?'dmg':BTL_S.tab;
         const presets=btlLoadPresets();
         const preBar='<div class="card" style="padding:8px 10px;margin-bottom:8px">'
@@ -1372,7 +1381,7 @@
         }
 
         el.innerHTML=isWide
-          ?'<div class="btl-split"><div class="btl-left">'+teamHtml+'</div><div class="btl-side-tabs">'+envCard+tabs+body+'</div></div>'
+          ? '<div class="btl-split wide"><div class="btl-left">' + teamHtml + '</div><div class="btl-side-tabs">' + envCard + tabs + body + '</div></div>'
           :envCard+tabs+body;
         const re=()=>renderSimBtl(el);
         const bindDd=(id,fn)=>{const d=$('#'+id);if(!d)return;d.querySelector('.dd-b').onclick=e=>{e.stopPropagation();const o=d.classList.contains('on');document.querySelectorAll('.dd.on').forEach(x=>x.classList.remove('on'));if(!o)d.classList.add('on')};d.querySelector('.dd-m').onclick=e=>{const it=e.target.closest('[data-v]');if(it){fn(it.dataset.v);re()}}};
@@ -1716,6 +1725,8 @@
 
       // バージョン番号タップでキャッシュを無視して最新を再読み込み
       $('#pv_ver').onclick=()=>{const u=new URL(location.href);u.searchParams.set('t',Date.now());location.replace(u)};
+
+    </script>
 
     </script>
   </body>
