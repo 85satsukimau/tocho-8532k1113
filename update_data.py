@@ -271,6 +271,36 @@ if '敵一覧' in wb.sheetnames:
     sts[3] = sts[3] if sts[3] is not None else dspd
     enm_all[eid] = [mp, nm, st, '敵' + tp, lv or dlv, eqs, sts]
 
+# 敵編成の各敵を「敵一覧」の個体に対応づける（合計生存が一致する組み合わせを選ぶ）
+foe_idx = {}
+for eid, v in enm_all.items():
+    foe_idx.setdefault((v[0], v[1]), []).append(eid)
+def foe_cands(mp, raw):
+    m = re.match(r'(.*?)(?:\(レア(.)\))?$', raw); nm, rare = m[1], m[2]
+    ch = mp[0]
+    keys = [mp, {'7-4-長':'7-4長距離','7-4-中':'7-4中距離','7-4-短':'7-4短距離'}.get(mp, mp), ch + '-4' if mp.startswith('7-4') else mp]
+    keys += ['1～5面'] if ch in '12345' else [ch + '面', '6面', '1～5面'] + [f'{ch}-{i}' for i in range(1, 5)]
+    for k in keys:
+        c = foe_idx.get((k, nm), [])
+        if rare and rare.isdigit(): c = [e for e in c if f'_レア{rare}_' in e] or c
+        if c: return c
+    return []
+foe = {}; miss = set()
+for row in b_enm:
+    best = {0: []}
+    for raw in filter(None, row[3]):
+        c = foe_cands(row[0], raw)
+        if not c: miss.add(row[0] + ' ' + raw); c = [None]
+        nxt = {}
+        for total, ids in best.items():
+            for e in c: nxt.setdefault(total + ((enm_all[e][6][0] or 0) if e else 0), ids + [e])
+        best = dict(sorted(nxt.items(), key=lambda x: abs(x[0] - row[4]))[:200])
+    ids = min(best.items(), key=lambda x: abs(x[0] - row[4]))[1]
+    row.append(ids)
+    for e in ids:
+        if e: foe[e] = enm_all[e]
+if miss: print(f'  敵一覧に無い敵 {len(miss)}種: ' + ', '.join(sorted(miss)[:10]))
+
 ### ---------------- 部隊編成（戦闘シミュレーター用） ----------------
 def ki_band(v):
     s = norm(v) or ''
@@ -310,7 +340,7 @@ if '部隊編成' in wb.sheetnames:
 if len(sw) < 100 or len(ev) < 100 or len(rec) < 100: sys.exit(f'データ件数が少なすぎます（刀剣{len(sw)}・予定{len(ev)}・回想{len(rec)}）。Excelの列構成が変わっていないか確認してください。')
 
 start_date = dt(wb['本丸情報']['B3'].value) if '本丸情報' in wb.sheetnames else None
-MASTER = dict(sw=sw, ev=ev, rec=rec, btl=btl, exp=exp_tbl, bmap=b_maps, benm=b_enm, enm=enemies, eqp=equips, rnb=ranbu_st)
+MASTER = dict(sw=sw, ev=ev, rec=rec, btl=btl, exp=exp_tbl, bmap=b_maps, benm=b_enm, foe=foe, enm=enemies, eqp=equips, rnb=ranbu_st)
 MINE = dict(own=own, got=got, gr=gr, tg=tg, rc=rc, kgot=kgot, cf=cfm, res=res, start=start_date, presets=presets)   # 自分のゲームデータ（非公開）
 dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':'), default=str).replace('</', '<\\/')
 
