@@ -1187,7 +1187,7 @@
       <span id="pt"></span>
       <small id="ps"></small>
     </div>
-    <small id="pv_ver">v1.1.48</small>
+    <small id="pv_ver">v1.1.49</small>
   </header>
 
   <main>
@@ -2101,10 +2101,58 @@
         return { min: d, max: d, bodyMin: Math.round(d * bodyMul), bodyMax: Math.round(d * bodyMul) };
       }
     }
+    // マップの全戦闘を決着まで計算し、気力を反映しながら周回する
+    function btlLoopKi(env, mapKey, laps, trials) {
+      const team = BTL_S.team.filter(u => SW.some(s => s.n === u.n)), cache = new Map();
+      const band = k => Object.keys(BTL_KI)[k >= 50 ? 0 : k >= 20 ? 1 : k >= 10 ? 2 : 3];
+      const unit = (i, ki, e) => { const key = [i, band(ki), e.time, e.place, e.weather].join(); if (!cache.has(key)) cache.set(key, btlCalcUnit({ ...team[i], ki: band(ki) }, e, false)); return cache.get(key) };
+      const foeEnv = e => {
+        const parts = String(e.row[4] || '').split('・'), time = parts[0] || env.time, place = parts[1] || env.place, weather = parts[2] || env.weather;
+        return { ...env, time, place, weather, indoor: place === '屋内' || place === '城内', morn: time === '朝', night: time === '夜' };
+      };
+      const miss = new Set();
+      const foes = (node, e) => {
+        const c = (M.benm || []).filter(x => x[0] === mapKey && (x[1] === node || (/^.-.$/.test(x[1]) && node >= x[1][0] && node <= x[1][2])));
+        const p = c[Math.floor(Math.random() * c.length)];
+        if (!p) { miss.add(node + 'マス'); return [] }
+        const list = [];
+        (p[7] || []).forEach((id, i) => { const f = (M.foe || {})[id]; if (!f) { miss.add(p[3][i]); return } const x = btlCalcUnit([f[1], f[0], f[2], f[3], f[4], f[5], f[6]], e, true); x.name = f[1]; x.base = f[6][0] || 1; list.push(x) });
+        const sum = list.reduce((a, x) => a + x.troopHp, 0);
+        list.forEach(x => { const t = sum ? Math.round(x.troopHp * p[5] / sum) : Math.round(p[5] / list.length); x.troopHp = t; x.tot[0] = x.base + t });
+        return list;
+      };
+      const min = team.map(() => 90), end = team.map(() => 0), mvp = team.map(() => 0);
+      let ok = 0, lost = 0, broken = 0, fights = 0;
+      for (let t = 0; t < trials; t++) {
+        const ki = team.map(() => 90); let good = true;
+        for (let l = 0; l < laps; l++) {
+          const hp = [], trp = [];
+          const route = btlRollRoute(mapKey), dec = env.lapDec > 6 ? env.lapDec / Math.max(1, route.length) : env.lapDec;
+          for (const row of route) {
+            const e = foeEnv({ row }), en = foes(row[1], e);
+            const alive = team.map((_, i) => i).filter(i => hp[i] !== 0);
+            if (!en.length || !alive.length) continue;
+            const res = btlSimBattle(alive.map(i => ({ ...unit(i, ki[i], e), curHp: hp[i], curTrp: trp[i] })), en, e);
+            fights++; if (res.E.some(x => x.hp > 0)) lost++;
+            alive.forEach((i, n) => {
+              hp[i] = res.A[n].hp; trp[i] = res.A[n].trp; if (hp[i] === 0) { broken++; good = false }
+              const isMvp = res.mvp && res.mvp.slot === n;
+              if (isMvp) mvp[i]++;
+              ki[i] = Math.max(0, Math.min(100, ki[i] - dec + (i === 0 ? 3 : 0) + (isMvp ? 10 : 0) + (BTL_S.rankS && res.rank === 'S' ? 1 : 0)));
+              min[i] = Math.min(min[i], ki[i]); if (ki[i] < 90) good = false;
+            });
+          }
+        }
+        if (good) ok++;
+        ki.forEach((k, i) => end[i] += k / trials);
+      }
+      return { names: team.map(u => u.n), min, end, mvp: mvp.map(v => v / trials), ok, lost, broken, fights, miss: [...miss] };
+    }
     function btlSimBattle(allies, enemies, env) {
-      const A = allies.map((u, i) => ({ ...u, slot: i, hp: u.tot.at(0) || 50, trp: u.troopHp, dmg: 0 }));
-      const E = enemies.slice(0, 6).map((u, i) => ({ ...u, slot: i, hp: u.tot.at(0) || 30, trp: u.troopHp, dmg: 0 }));
+      const A = allies.map((u, i) => ({ ...u, slot: i, hp: u.curHp ?? Math.max(1, (u.tot.at(0) || 50) - u.troopHp), trp: u.curTrp ?? u.troopHp, dmg: 0 }));
+      const E = enemies.slice(0, 6).map((u, i) => ({ ...u, slot: i, hp: Math.max(1, (u.tot.at(0) || 30) - u.troopHp), trp: u.troopHp, dmg: 0 }));
       if (!A.length || !E.length) return { A, E, mvp: null, rank: 'C' };
+      const start = A.map(a => a.hp + a.trp);
       // 1. 遠戦（弓→銃→投石。同種は7〜8面なら顕現順、それ以外は配置順）
       for (const ord of [1, 2, 3]) {
         const shots = [];
@@ -2127,7 +2175,7 @@
       }
       // 2. 白刃戦（機動順）
       const order = [...A, ...E].sort((x, y) => y.spd - x.spd);
-      for (const act of order) {
+      for (let turn = 0; turn < 100 && A.some(x => x.hp > 0) && E.some(x => x.hp > 0); turn++) for (const act of order) {
         if (act.hp <= 0) continue;
         const tgts = (act.isEnemy ? A : E).filter(x => x.hp > 0);
         if (!tgts.length) break;
@@ -2146,7 +2194,7 @@
       }
       const mvp = A.slice().sort((x, y) => y.dmg - x.dmg || x.got.localeCompare(y.got)).at(0);
       const eAlive = E.filter(x => x.hp > 0).length;
-      const aDmg = A.some(x => x.hp < (x.tot.at(0) || 50) || x.trp < x.troopHp);
+      const aDmg = A.some((x, i) => x.hp + x.trp < start[i]);
       const rank = eAlive === 0 ? (!aDmg ? 'S' : 'A') : (eAlive <= 2 ? 'B' : 'C');
       return { A, E, mvp, rank };
     }
@@ -2353,52 +2401,23 @@
           + (lastRes ? '<div class="sub" style="margin-top:8px">直近試行の勝敗判定：<b>' + lastRes.rank + '勝利</b>' + (lastRes.mvp ? '（誉：' + esc(lastRes.mvp.name) + '）' : '') + '</div>' : '')
           + '</div>';
       } else {
-        const laps = Math.max(1, Math.min(100, +BTL_S.laps || 20));
-        const kiState = allies.map(() => 90);
-        const mvpCounts = new Array(allies.length).fill(0);
-        const minKi = kiState.slice();
+        const laps = Math.max(1, Math.min(100, +BTL_S.laps || 20)), trials = 20;
         const mapKey = btlNormMapKey(effMap);
-        const useMapData = (M.bmap || []).some(x => x[0] === mapKey) && (M.benm || []).some(x => x[0] === mapKey);
-        for (let l = 0; l < laps; l++) {
-          const route = useMapData ? btlRollRoute(mapKey) : [];
-          const steps = route.length ? route : Array.from({ length: env.battles }, () => null);
-          for (const nodeRow of steps) {
-            let stepEnv = env;
-            let stepEnemies = enemies;
-            if (nodeRow) {
-              const parts = String(nodeRow[4] || '').split('・');
-              const time = parts[0] || env.time, place = parts[1] || env.place, weather = parts[2] || env.weather;
-              stepEnv = { ...env, time, place, weather, indoor: place === '屋内' || place === '城内', morn: time === '朝', night: time === '夜' };
-              const built = btlBuildNodeEnemies(mapKey, nodeRow[1], 0, 0, stepEnv);
-              if (built.length) stepEnemies = built;
-            }
-            const res = btlSimBattle(allies, stepEnemies, stepEnv);
-            const mvpIdx = res.mvp ? allies.findIndex(a => a.name === res.mvp.name) : -1;
-            if (mvpIdx >= 0) mvpCounts[mvpIdx]++;
-            allies.forEach((_, i) => {
-              let k = kiState.at(i) - stepEnv.kDec;
-              if (i === 0) k += 3;
-              if (i === mvpIdx) k += 10;
-              if (BTL_S.rankS && res.rank === 'S') k += 1;
-              kiState[i] = Math.max(0, Math.min(100, k));
-              if (kiState.at(i) < minKi.at(i)) minKi[i] = kiState.at(i);
-            });
-          }
-        }
-        const canInf = minKi.every(v => v >= 90);
+        const has = (M.foe && (M.bmap || []).some(x => x[0] === mapKey) && (M.benm || []).some(x => x[0] === mapKey));
+        const r = has && allies.length ? btlLoopKi(env, mapKey, laps, trials) : null;
+        const sure = r && r.fights && !r.miss.length;
+        const verdict = !sure ? '判定不可' : r.ok === trials ? '◎ 維持できる' : r.ok ? '△ 運次第' : '× 維持できない';
         body = '<div class="card" style="padding:10px 12px">'
           + '<div class="row" style="gap:6px;align-items:center;margin-bottom:8px">'
-          + '<div style="flex:1"><div class="sub">連続周回数（1周=' + env.battles + '戦）</div><input type="number" min="1" max="100" id="bt_laps" value="' + laps + '" style="padding:4px 8px"></div>'
-          + '<button type="button" class="chip' + (BTL_S.rankS ? ' on' : '') + '" id="bt_rks" style="margin-top:12px">完全勝利S(+1):' + (BTL_S.rankS ? '考慮' : 'OFF') + '</button>'
-          + '</div>'
-          + '<div style="background:var(--chip);border-radius:12px;padding:8px 11px;margin-bottom:8px">'
-          + '<div class="kv" style="border:0"><span>無限周回判定（気力90以上維持）</span><b style="color:' + (canInf ? 'var(--ok)' : '#c0392b') + '">' + (canInf ? '◎ 維持可能（90以上）' : '△ 90未満に低下あり') + '</b></div>'
-          + '</div>'
-          + '<table><tr><th>隊員</th><th>誉回数</th><th>最低気力</th><th>' + laps + '周後</th></tr>'
-          + allies.map((a, i) => '<tr><td>' + (i === 0 ? '<span class="b">長</span> ' : '') + esc(a.name) + '</td><td>' + mvpCounts.at(i) + '回</td><td style="color:' + (minKi.at(i) < 90 ? '#c0392b' : 'var(--ink)') + '">' + Math.round(minKi.at(i)) + '</td><td><b>' + Math.round(kiState.at(i)) + '</b></td></tr>').join('')
-          + '</table>'
-          + '<div class="sub" style="margin-top:6px">※初期気力90から、1周' + env.battles + '戦・1戦あたり「消費(-' + env.kDec.toFixed(1) + ') / 隊長(+3) / 誉(+10) / 完全勝利S(+1)」で推移を試算しています。</div>'
-          + '</div>';
+          + '<div style="flex:1"><div class="sub">連続周回数</div><input type="number" min="1" max="100" id="bt_laps" value="' + laps + '" style="padding:4px 8px"></div>'
+          + '<button type="button" class="chip' + (BTL_S.rankS ? ' on' : '') + '" id="bt_rks" style="margin-top:12px">完全勝利S(+1):' + (BTL_S.rankS ? '考慮' : 'OFF') + '</button></div>'
+          + (r ? '<div class="kv"><span>気力90以上の維持</span><b>' + verdict + '（' + r.ok + '/' + trials + '回成功）</b></div>'
+            + '<div class="kv"><span>敗北した戦闘 / 破壊</span><span>' + r.lost + ' / ' + r.broken + '（全' + r.fights + '戦）</span></div>'
+            + (r.miss.length ? '<div class="sub">データが無い敵・マス：' + esc(r.miss.join('、')) + '</div>' : '')
+            + '<table><tr><th>隊員</th><th>平均誉</th><th>最低気力</th><th>終了時</th></tr>'
+            + r.names.map((n, i) => '<tr><td>' + esc(n) + '</td><td>' + r.mvp[i].toFixed(1) + '</td><td>' + Math.round(r.min[i]) + '</td><td><b>' + Math.round(r.end[i]) + '</b></td></tr>').join('') + '</table>'
+            : '<div class="sub">このマップの敵データがないか、部隊が未編成です。データ更新を実行してください。</div>')
+          + '<div class="sub" style="margin-top:6px">初期気力90。生存と刀装は1周の中で引き継ぎ、周ごとに全回復。検非違使は含みません。</div></div>';
       }
 
       el.innerHTML = isWide
