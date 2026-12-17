@@ -46,7 +46,7 @@ def cv(v):
 
 # ---------------- 刀剣男士 ----------------
 w = wb['刀剣男士']; R = range(3, w.max_row + 1)
-stats = lambda r: [[cv(w.cell(r, c).value) for c in range(a, a + 9)] for a in (17, 26, 35, 44)]
+stats = lambda r: [[cv(w.cell(r, c).value) for c in range(a, a + 9)] for a in (17, 26)]
 hdr = {c: w.cell(2, c).value for c in range(73, 83)}
 rows = {norm(w.cell(r, 6).value): r for r in R if w.cell(r, 6).value}
 
