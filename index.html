@@ -1185,7 +1185,7 @@
       <span id="pt"></span>
       <small id="ps"></small>
     </div>
-    <small id="pv_ver">v1.1.50</small>
+    <small id="pv_ver">v1.1.51</small>
   </header>
 
   <main>
@@ -2066,7 +2066,7 @@
       const lvSpd = lv * (env.is7 ? 0.02 : 0.04) + 1;
       const lvAtk = lv * (env.is7 && !env.isKebi7 ? 0.02 : 0.04) + 1;
       const lvDef = lv * (env.is7 ? 0.02 : 0.04) + 1;
-      const spd = tot.at(3) == null ? 0 : tot.at(3) * lvSpd * kiV * fmM;
+      const spd = tot.at(3) == null ? 0 : Math.floor(tot.at(3) * lvSpd * kiV * fmM);
       const atkC = env.is7 ? tc.at(3) : tc.at(2);
       const rawAtk = Math.floor((tot.at(1) || 0) * lvAtk * kiV * atkC * fmA * (env.morn ? tc.at(5) : 1) * (env.night ? tc.at(7) : 1) * (env.indoor ? tc.at(4) : 1));
       const atk = rawAtk * (shk ? 2 : 1) * (BTL_S.nitou ? tc.at(9) : 1) / 3;
@@ -2076,9 +2076,9 @@
       const dmgC = env.is7 ? tc.at(1) : tc.at(0);
       const rng = eqs.map(q => eqMap.get(q)).filter(Boolean).map(q => {
         const k = q.at(2);
-        if (k === '弓兵') return { k: '弓', ord: 1, p: 10 };
+        if (k === '弓兵' && !env.indoor) return { k: '弓', ord: 1, p: 10 };
         if (k === '銃兵' && env.weather !== '雨' && env.weather !== '霧雨') return { k: '銃', ord: 2, p: 15 };
-        if (k === '投石兵') return { k: '石', ord: 3, p: 8 };
+        if (k === '投石兵' && !env.indoor) return { k: '石', ord: 3, p: 8 };
         return null;
       }).filter(Boolean);
       return { name, st, type, lv, rnb, ki, eqs, hs, tr, shk, tot, troopHp, spd, atk, def, dmgC, scope, rng, isEnemy, got };
@@ -2088,12 +2088,12 @@
       const aLv = atkU.lv + (atkU.st === '極' ? 98 : 0);
       const dLv = defU.lv + (defU.st === '極' ? 98 : 0);
       const lvDiff = (aLv - dLv) / 100 + 1;
-      const bodyMul = atkU.lv / 10 + 1;
+      const bodyMul = Math.floor(atkU.lv / 10 + 1);
       if (env.is7 && !env.isKebi7) {
         const base = (atkU.atk - defU.def) * defU.dmgC;
         const mn = Math.max(1, Math.floor(base * 0.95));
         const mx = Math.max(1, Math.floor(base * 1.05));
-        return { min: mn, max: mx, bodyMin: Math.round(mn * bodyMul), bodyMax: Math.round(mx * bodyMul) };
+        return { min: mn, max: mx, bodyMin: mn, bodyMax: mx };
       } else {
         const d = Math.max(1, Math.floor((atkU.atk - defU.def) * defU.dmgC * lvDiff));
         return { min: d, max: d, bodyMin: Math.round(d * bodyMul), bodyMax: Math.round(d * bodyMul) };
@@ -2120,7 +2120,7 @@
         return list;
       };
       const min = team.map(() => 90), end = team.map(() => 0), mvp = team.map(() => 0);
-      let ok = 0, lost = 0, broken = 0, fights = 0;
+      let ok = 0, lost = 0, collapsed = 0, broken = 0, fights = 0;
       for (let t = 0; t < trials; t++) {
         const ki = team.map(() => 90); let good = true;
         for (let l = 0; l < laps; l++) {
@@ -2130,70 +2130,76 @@
             const e = foeEnv({ row }), en = foes(row[1], e);
             const alive = team.map((_, i) => i).filter(i => hp[i] !== 0);
             if (!en.length || !alive.length) continue;
-            const res = btlSimBattle(alive.map(i => ({ ...unit(i, ki[i], e), curHp: hp[i], curTrp: trp[i] })), en, e);
-            fights++; if (res.E.some(x => x.hp > 0)) lost++;
+            const us = alive.map(i => ({ ...unit(i, ki[i], e), curHp: hp[i], curTrp: trp[i] }));
+            const heavy = us.map(u => u.curHp !== undefined && u.curHp / Math.max(1, u.tot.at(0) - u.troopHp) < 0.31);
+            const res = btlSimBattle(us, en, e);
+            fights++; if (res.rank === '敗北') lost++;
             alive.forEach((i, n) => {
-              hp[i] = res.A[n].hp; trp[i] = res.A[n].trp; if (hp[i] === 0) { broken++; good = false }
+              hp[i] = res.A[n].hp; trp[i] = res.A[n].trp; if (hp[i] === 0) { heavy[n] ? broken++ : collapsed++; good = false }
               const isMvp = res.mvp && res.mvp.slot === n;
               if (isMvp) mvp[i]++;
               ki[i] = Math.max(0, Math.min(100, ki[i] - dec + (i === 0 ? 3 : 0) + (isMvp ? 10 : 0) + (BTL_S.rankS && res.rank === 'S' ? 1 : 0)));
               min[i] = Math.min(min[i], ki[i]); if (ki[i] < 90) good = false;
             });
+            if (res.rank === '敗北') { good = false; break }
           }
         }
         if (good) ok++;
         ki.forEach((k, i) => end[i] += k / trials);
       }
-      return { names: team.map(u => u.n), min, end, mvp: mvp.map(v => v / trials), ok, lost, broken, fights, miss: [...miss] };
+      return { names: team.map(u => u.n), min, end, mvp: mvp.map(v => v / trials), ok, lost, collapsed, broken, fights, miss: [...miss] };
     }
+    const BTL_HITS = { 短刀: 3, 脇差: 2, 打刀: 2 };
     function btlSimBattle(allies, enemies, env) {
       const A = allies.map((u, i) => ({ ...u, slot: i, hp: u.curHp ?? Math.max(1, (u.tot.at(0) || 50) - u.troopHp), trp: u.curTrp ?? u.troopHp, dmg: 0 }));
       const E = enemies.slice(0, 6).map((u, i) => ({ ...u, slot: i, hp: Math.max(1, (u.tot.at(0) || 30) - u.troopHp), trp: u.troopHp, dmg: 0 }));
       if (!A.length || !E.length) return { A, E, mvp: null, rank: 'C' };
-      const start = A.map(a => a.hp + a.trp);
-      // 1. 遠戦（弓→銃→投石。同種は7〜8面なら顕現順、それ以外は配置順）
-      for (const ord of [1, 2, 3]) {
-        const shots = [];
-        A.forEach(a => a.rng.filter(r => r.ord === ord).forEach(r => shots.push({ side: 'A', u: a, p: r.p })));
-        E.forEach(e => e.rng.filter(r => r.ord === ord).forEach(r => shots.push({ side: 'E', u: e, p: r.p })));
-        shots.sort((x, y) => {
-          if (x.side !== y.side) return x.side === 'A' ? -1 : 1;
-          if (x.side === 'A' && env.is78) return x.u.got.localeCompare(y.u.got) || x.u.slot - y.u.slot;
-          return x.u.slot - y.u.slot;
-        });
-        for (const sh of shots) {
-          const tgts = (sh.side === 'A' ? E : A).filter(x => x.hp > 0);
-          if (!tgts.length) break;
-          const t = tgts.at(Math.floor(Math.random() * tgts.length));
-          const raw = Math.max(1, Math.floor((sh.u.tot.at(1) || 20) * 0.4 + sh.p - (t.tot.at(2) || 10) * 0.3));
-          const d = t.type === '敵薙刀' ? Math.max(1, Math.floor(raw * 0.6)) : raw;
-          if (t.trp > 0) { const hit = Math.min(t.trp, d); t.trp -= hit; sh.u.dmg += hit }
-          else { const hit = Math.min(t.hp, d); t.hp -= hit; sh.u.dmg += hit }
-        }
+      const start = A.map(a => a.hp + a.trp), eStart = E.map(e => e.hp + e.trp);
+      // 1. 遠戦：攻撃対象は戦闘開始時に全員分まとめて決定（相手部隊全員から選択）。
+      //    処理順は 弓→銃→投石。同種は 7〜8面＝顕現順／それ以外＝編成順。
+      //    決まった対象は変更されず、先に刀装が壊れても攻撃は発生する。
+      const shots = [];
+      A.forEach(a => a.rng.forEach(r => shots.push({ side: 'A', u: a, p: r.p, ord: r.ord, t: E[Math.floor(Math.random() * E.length)] })));
+      E.forEach(e => e.rng.forEach(r => shots.push({ side: 'E', u: e, p: r.p, ord: r.ord, t: A[Math.floor(Math.random() * A.length)] })));
+      shots.sort((x, y) => x.ord - y.ord || (x.side !== y.side ? (x.side === 'A' ? -1 : 1)
+        : (x.side === 'A' && env.is78 ? x.u.got.localeCompare(y.u.got) || x.u.slot - y.u.slot : x.u.slot - y.u.slot)));
+      for (const sh of shots) {
+        const t = sh.t;
+        const raw = Math.max(1, Math.floor((sh.u.tot.at(1) || 20) * 0.4 + sh.p - (t.tot.at(2) || 10) * 0.3));
+        const d = t.type === '敵薙刀' ? Math.max(1, Math.floor(raw * 0.6)) : raw;
+        if (t.trp > 0) { const hit = Math.min(t.trp, d); t.trp -= hit; sh.u.dmg += hit }
+        else { const hit = Math.min(t.hp, d); t.hp -= hit; sh.u.dmg += hit }
       }
-      // 2. 白刃戦（機動順）
+      // 2. 白刃戦：機動順（同値は編成順）、2巡で終了
+      //    範囲：大太刀＝対象＋その隣／薙刀＝敵全体（屋内は単体）。槍は刀装を無視して本体へ。
+      //    ヒット数：短刀3・脇差2・打刀2・他1（ダメージは1ヒット分×ヒット数）
       const order = [...A, ...E].sort((x, y) => y.spd - x.spd);
-      for (let turn = 0; turn < 100 && A.some(x => x.hp > 0) && E.some(x => x.hp > 0); turn++) for (const act of order) {
+      for (let turn = 0; turn < 2 && A.some(x => x.hp > 0) && E.some(x => x.hp > 0); turn++) for (const act of order) {
         if (act.hp <= 0) continue;
         const tgts = (act.isEnemy ? A : E).filter(x => x.hp > 0);
         if (!tgts.length) break;
-        const hitList = act.scope === '広' ? tgts : (act.scope === '縦' ? tgts.slice(0, 3) : [tgts.at(0)]);
+        const kind = act.type.replace('敵', ''), hits = BTL_HITS[kind] || 1;
+        const hitList = env.indoor ? [tgts.at(0)] : (kind === '薙刀' ? tgts : (kind === '大太刀' ? tgts.slice(0, 2) : [tgts.at(0)]));
         for (const t of hitList) {
           const dm = btlDmg(act, t, env);
-          const val = Math.round((dm.min + dm.max) / 2);
-          if (t.trp > 0 && act.type !== '槍' && act.type !== '敵槍') {
-            const rem = val - t.trp;
-            if (rem <= 0) { t.trp -= val; act.dmg += val }
-            else { act.dmg += t.trp; t.trp = 0; const bh = Math.min(t.hp, rem); t.hp -= bh; act.dmg += bh }
+          const val = Math.round((dm.min + dm.max) / 2 * hits), bv = Math.round((dm.bodyMin + dm.bodyMax) / 2 * hits);
+          if (t.trp > 0 && kind !== '槍') {
+            if (val <= t.trp) { t.trp -= val; act.dmg += val }
+            else { act.dmg += t.trp; const over = Math.round((val - t.trp) * bv / Math.max(1, val)); t.trp = 0; const bh = Math.min(t.hp, over); t.hp -= bh; act.dmg += bh }
           } else {
-            const bh = Math.min(t.hp, val); t.hp -= bh; act.dmg += bh;
+            const bh = Math.min(t.hp, bv); t.hp -= bh; act.dmg += bh;
           }
         }
       }
-      const mvp = A.slice().sort((x, y) => y.dmg - x.dmg || x.got.localeCompare(y.got)).at(0);
-      const eAlive = E.filter(x => x.hp > 0).length;
+      // 3. 勝敗：S＝被害ゼロで敵全滅／A＝戦線崩壊1以下で敵全滅／B＝崩壊2以下で敵の半数以上／C＝与ダメ比率が上回る／それ以外は敗北
+      const eAll = E.length, eDown = E.filter(x => x.hp <= 0).length, dead = A.filter(x => x.hp <= 0).length;
       const aDmg = A.some((x, i) => x.hp + x.trp < start[i]);
-      const rank = eAlive === 0 ? (!aDmg ? 'S' : 'A') : (eAlive <= 2 ? 'B' : 'C');
+      const left = x => x.hp > 0 ? x.hp + x.trp : 0;
+      const dealt = eStart.reduce((a, v, i) => a + v - left(E[i]), 0), taken = start.reduce((a, v, i) => a + v - left(A[i]), 0);
+      const eSum = eStart.reduce((a, v) => a + v, 0) || 1, aSum = start.reduce((a, v) => a + v, 0) || 1;
+      const rank = eDown === eAll && !aDmg ? 'S' : (eDown === eAll && dead <= 1 ? 'A' : (dead <= 2 && eDown * 2 >= eAll ? 'B' : (dealt / eSum > taken / aSum ? 'C' : '敗北')));
+      // 誉：総ダメージ最大（同値は編成順）。敗北時は誰も獲得しない
+      const mvp = rank === '敗北' ? null : A.slice().sort((x, y) => y.dmg - x.dmg || x.slot - y.slot).at(0);
       return { A, E, mvp, rank };
     }
     function btlNormMapKey(m) {
@@ -2396,7 +2402,7 @@
             return '<tr><td>' + (i === 0 ? '<span class="b">長</span> ' : '') + esc(a.name) + '</td><td>' + Math.round((dmgSum.get(a.name) || 0) / trials) + '</td><td><b style="color:' + (pct >= 50 ? 'var(--ac2)' : 'var(--ink)') + '">' + pct + '%</b></td></tr>';
           }).join('')
           + '</table>'
-          + (lastRes ? '<div class="sub" style="margin-top:8px">直近試行の勝敗判定：<b>' + lastRes.rank + '勝利</b>' + (lastRes.mvp ? '（誉：' + esc(lastRes.mvp.name) + '）' : '') + '</div>' : '')
+          + (lastRes ? '<div class="sub" style="margin-top:8px">直近試行の勝敗判定：<b>' + (lastRes.rank === '敗北' ? '敗北' : lastRes.rank + '勝利') + '</b>' + (lastRes.mvp ? '（誉：' + esc(lastRes.mvp.name) + '）' : '') + '</div>' : '')
           + '</div>';
       } else {
         const laps = Math.max(1, Math.min(100, +BTL_S.laps || 20)), trials = 20;
@@ -2410,7 +2416,7 @@
           + '<div style="flex:1"><div class="sub">連続周回数</div><input type="number" min="1" max="100" id="bt_laps" value="' + laps + '" style="padding:4px 8px"></div>'
           + '<button type="button" class="chip' + (BTL_S.rankS ? ' on' : '') + '" id="bt_rks" style="margin-top:12px">完全勝利S(+1):' + (BTL_S.rankS ? '考慮' : 'OFF') + '</button></div>'
           + (r ? '<div class="kv"><span>気力90以上の維持</span><b>' + verdict + '（' + r.ok + '/' + trials + '回成功）</b></div>'
-            + '<div class="kv"><span>敗北した戦闘 / 破壊</span><span>' + r.lost + ' / ' + r.broken + '（全' + r.fights + '戦）</span></div>'
+            + '<div class="kv"><span>敗北 / 戦線崩壊 / 破壊</span><span>' + r.lost + ' / ' + r.collapsed + ' / ' + r.broken + '（全' + r.fights + '戦）</span></div>'
             + (r.miss.length ? '<div class="sub">データが無い敵・マス：' + esc(r.miss.join('、')) + '</div>' : '')
             + '<table><tr><th>隊員</th><th>平均誉</th><th>最低気力</th><th>終了時</th></tr>'
             + r.names.map((n, i) => '<tr><td>' + esc(n) + '</td><td>' + r.mvp[i].toFixed(1) + '</td><td>' + Math.round(r.min[i]) + '</td><td><b>' + Math.round(r.end[i]) + '</b></td></tr>').join('') + '</table>'
@@ -2769,8 +2775,6 @@
 
     // バージョン番号タップでキャッシュを無視して最新を再読み込み
     $('#pv_ver').onclick = () => { const u = new URL(location.href); u.searchParams.set('t', Date.now()); location.replace(u) };
-
-  </script>
 
   </script>
 </body>
