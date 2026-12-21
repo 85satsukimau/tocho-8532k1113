@@ -743,7 +743,9 @@
       font-weight: 600;
       text-align: left
     }
-
+    #sb th:not(:first-child) {
+      text-align: right
+    }
     #sb td {
       color: var(--ink)
     }
@@ -1185,7 +1187,7 @@
       <span id="pt"></span>
       <small id="ps"></small>
     </div>
-    <small id="pv_ver">v1.1.52</small>
+    <small id="pv_ver">v1.1.53</small>
   </header>
 
   <main>
@@ -1362,7 +1364,7 @@
         + Object.entries(s.get || {}).map(e => kv(e.at(0), e.at(1))).join('')
         + segH
         + '<div style="display:flex;justify-content:space-between;align-items:center;margin:' + (segH ? '6px' : '14px') + ' 0 4px"><span class="sub">最大値の基準</span><select id="shrnb" style="width:auto;padding:3px 8px;font-size:12px">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => '<option value="' + n + '"' + (SH_RNB === n ? ' selected' : '') + '>乱舞' + n + '</option>').join('') + '</select></div>'
-        + '<table style="margin:2px 0 6px;table-layout:fixed"><colgroup><col style="width:22%"><col><col><col></colgroup><tr><th></th><th>初期</th><th>現在</th><th style="white-space:nowrap">最大(乱舞' + SH_RNB + ')</th></tr>' + STN.map((n, j) => { const curSt = (g && g.at(6) && isK === !!s.sh) ? g.at(6).at(j) : null, mx = stMaxVal(f.st, j, SH_RNB); return '<tr><td>' + n + '</td><td>' + (f.st.at(0).at(j) == null ? '-' : esc(f.st.at(0).at(j))) + '</td><td>' + (curSt == null ? '-' : esc(curSt)) + '</td><td>' + (mx == null ? '-' : esc(mx)) + '</td></tr>' }).join('') + '</table>';
+        + '<table style="margin:2px 0 6px;table-layout:fixed"><colgroup><col style="width:22%"><col><col><col></colgroup><tr><th></th><th>初期</th><th>現在</th><th>最大</th></tr>' + STN.map((n, j) => { const curSt = (g && g.at(6) && isK === !!s.sh) ? g.at(6).at(j) : null, mx = stMaxVal(f.st, j, SH_RNB); return '<tr><td>' + n + '</td><td>' + (f.st.at(0).at(j) == null ? '-' : esc(f.st.at(0).at(j))) + '</td><td>' + (curSt == null ? '-' : esc(curSt)) + '</td><td>' + (mx == null ? '-' : esc(mx)) + '</td></tr>' }).join('') + '</table>';
       $('#sheet').classList.add('on');
       $('#shrnb').onchange = e => { SH_RNB = +e.target.value || 1; sheet(i, f.k) };
       document.querySelectorAll('#sb [data-k]').forEach(b => b.onclick = () => sheet(i, b.dataset.k))
