@@ -190,7 +190,7 @@ if '戦場マップ' in wb.sheetnames:
                 int(float(ws_m.cell(r, 4).value or 0)),
                 norm(ws_m.cell(r, 5).value) or '',
                 norm(ws_m.cell(r, 6).value) or '',
-                norm(ws_m.cell(r, 7).value) or ''
+                norm(ws_m.cell(r, 7).value) or '', norm(ws_m.cell(r, 8).value) or ''
             ])
 
 b_enm = []
