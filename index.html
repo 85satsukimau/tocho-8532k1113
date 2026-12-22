@@ -1150,7 +1150,7 @@
 
     .btl-u-eq {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 30px));
+      grid-template-columns: repeat(3, minmax(0, 30px)) minmax(0, 53px) minmax(0, 1fr);
       gap: 2px;
       flex: none;
     }
@@ -1198,7 +1198,7 @@
       <span id="pt"></span>
       <small id="ps"></small>
     </div>
-    <small id="pv_ver">v1.1.56</small>
+    <small id="pv_ver">v1.1.57</small>
   </header>
 
   <main>
@@ -2357,7 +2357,7 @@
         return '<div class="card btl-unit" data-slot="' + i + '" style="position:relative;z-index:' + (10 - i) + '">'
           + '<div class="btl-u-top">'
           + '<span class="b" data-drag="' + i + '" title="ドラッグで入れ替え" style="flex:none;padding:3px 7px;font-size:9.5px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none">' + (i === 0 ? '長' : i + 1) + '</span>'
-          + '<div style="flex:1.2;min-width:110px">' + btlDd('bt_sw' + i, u.n, nm, swItems) + '</div>'
+          + '<div style="flex:none;width:110px">' + btlDd('bt_sw' + i, u.n, nm, swItems) + '</div>'
           + (cu ? '<div class="btl-u-eq" style="flex:2.6;min-width:0">'
             + eqCells
             + btlDd('bt_hs' + i, u.hs, u.hs || '馬', horses)
