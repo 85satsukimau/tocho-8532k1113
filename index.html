@@ -1178,6 +1178,9 @@
       font-size: 10px;
       color: var(--sub)
     }
+    .btl-unit .dd-b i {
+      display: none
+    }
   </style>
 </head>
 
@@ -1187,7 +1190,7 @@
       <span id="pt"></span>
       <small id="ps"></small>
     </div>
-    <small id="pv_ver">v1.1.53</small>
+    <small id="pv_ver">v1.1.54</small>
   </header>
 
   <main>
@@ -1258,7 +1261,7 @@
     const AN = {}; SW.filter(s => s.own && s.got).forEach(s => { const k = s.got.slice(5); (AN[k] = AN[k] || []).push(s) });
     const annOn = k => { const list = (AN[k.slice(5)] || []).filter(s => +k.slice(0, 4) > +s.got.slice(0, 4)).map(s => ({ id: 'ann_' + s.n, l: 6, a: k, b: null, k: '', t: s.n + ' 顕現' + (+k.slice(0, 4) - +s.got.slice(0, 4)) + '周年' })); if (U.start && k.slice(5) === U.start.slice(5) && +k.slice(0, 4) > +U.start.slice(0, 4)) list.unshift({ id: 'ann_start', l: 6, a: k, b: null, k: '', t: '就任' + (+k.slice(0, 4) - +U.start.slice(0, 4)) + '周年' }); return list };
     const etl = e => e.k ? e.k + '：' + e.t : e.t;
-    const evH = e => '<div class="ev" style="border-color:' + LC[e.l] + '"><small style="color:' + LC[e.l] + '">' + LN[e.l] + '</small> ' + esc(etl(e)) + (e.b ? ' <small>〜' + md(e.b) + '</small>' : '') + (e.d ? '<div class="sub" style="margin-top:4px;white-space:pre-line">' + esc(e.d) + '</div>' : '') + '</div>';
+    const evH = (e, x) => '<div class="ev" style="border-color:' + LC[e.l] + '"><small style="color:' + LC[e.l] + '">' + LN[e.l] + '</small> ' + esc(etl(e)) + (e.b ? ' <small>〜' + md(e.b) + '</small>' : '') + (x || '') + (e.d ? '<div class="sub" style="margin-top:4px;white-space:pre-line">' + esc(e.d) + '</div>' : '') + '</div>';
     const kn = n => { const d = '〇一二三四五六七八九'; if (n < 10) return d[n]; if (n == 10) return '十'; if (n < 20) return '十' + d[n - 10]; return d[Math.floor(n / 10)] + '十' + (n % 10 ? d[n % 10] : '') };
     const TK = { 短刀: '短', 脇差: '脇', 打刀: '打', 太刀: '太', 大太刀: '大', 槍: '槍', 薙刀: '薙', 剣: '剣' };
     const PT = [['縁側', '今日のようす'], ['刀帳', ''], ['カレンダー', '年表の予定'], ['シミュレーター', '計算・試算'], ['道具', 'グラフ・記録']];
@@ -1285,7 +1288,7 @@
       const stDay = U.start ? '<div class="sub" style="margin-top:4px;letter-spacing:.08em">就任 ' + (days(U.start, T) + 1).toLocaleString() + '日目</div>' : '';
       $('#t0').innerHTML = '<div class="card hero"><div class="hdbox"><div class="hy">' + n.getFullYear() + '年</div><div class="hmd">' + kn(n.getMonth() + 1) + '月' + kn(n.getDate()) + '日</div><div class="hwd">' + WD[n.getDay()] + '曜日</div>' + stDay + '</div><div class="hsekki">' + sekki(n) + '</div></div>'
         + '<h2>顕現記念日</h2><div class="card ann">' + (a.length ? a.map(x => '<div class="big" style="font-size:17px">🎉 ' + esc(x.t) + '</div>').join('') : '<div class="sub">今日が記念日の刀剣男士はいません</div>' + nx) + '</div>'
-        + '<h2>開催中</h2><div class="card">' + (on.map(e => evH(e).replace('</div>', (e.b ? ' <small>あと' + days(T, e.b) + '日</small>' : '') + '</div>')).join('') || '<div class="sub">なし</div>') + '</div>'
+        + '<h2>開催中</h2><div class="card">' + (on.map(e => evH(e, e.b ? ' <small>あと' + days(T, e.b) + '日</small>' : '')).join('') || '<div class="sub">なし</div>') + '</div>'
         + '<h2>開催予定</h2><div class="card">' + (planH || '<div class="sub">なし</div>') + '</div>'
     }
 
@@ -1352,6 +1355,7 @@
       const s = SW[i], fs = forms(s), cur = v || (s.sh ? '極' : (s.cf || '初')), f = fs.find(x => x.k == cur) || fs[0], isK = f.k == '極', g = s.g, lv = g && g[1] != null ? g[1] : 0;
       const kv = (a, b) => b == null || b === '' ? '' : '<div class="kv"><span>' + a + '</span><span>' + esc(b) + '</span></div>', D = x => x ? fmt(x) : '';
       const gt = s.own ? (s.got ? fmt(s.got) : '所持') : '未所持';
+      const renNeed = s.own && s.g && renTgt(s).some(v => v > 0);
       const impl = s.kxi ? kv('初実装日', D(s.d)) + kv('極実装日', D(s.kx.d)) : kv('実装日', D(s.d));
       const dates = s.kxi ? kv('顕現日', gt) + kv('修行完了日', s.sh ? (s.kg ? fmt(s.kg) : '修行済') : '未修行') : kv('顕現日', gt);
       const gr = g ? kv('累積経験値', g[2] == null ? '' : g[2].toLocaleString()) + (!s.sh && s.kxi && g[5] != null ? kv('極相当Lv', String(g[5]).startsWith('極') ? g[5] : '極Lv' + g[5]) : '') + (!s.sh && s.kxi && g[4] != null ? kv('修行目安Lv', '極Lv' + g[4]) : '') : '';
@@ -1364,9 +1368,11 @@
         + Object.entries(s.get || {}).map(e => kv(e.at(0), e.at(1))).join('')
         + segH
         + '<div style="display:flex;justify-content:space-between;align-items:center;margin:' + (segH ? '6px' : '14px') + ' 0 4px"><span class="sub">最大値の基準</span><select id="shrnb" style="width:auto;padding:3px 8px;font-size:12px">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => '<option value="' + n + '"' + (SH_RNB === n ? ' selected' : '') + '>乱舞' + n + '</option>').join('') + '</select></div>'
-        + '<table style="margin:2px 0 6px;table-layout:fixed"><colgroup><col style="width:22%"><col><col><col></colgroup><tr><th></th><th>初期</th><th>現在</th><th>最大</th></tr>' + STN.map((n, j) => { const curSt = (g && g.at(6) && isK === !!s.sh) ? g.at(6).at(j) : null, mx = stMaxVal(f.st, j, SH_RNB); return '<tr><td>' + n + '</td><td>' + (f.st.at(0).at(j) == null ? '-' : esc(f.st.at(0).at(j))) + '</td><td>' + (curSt == null ? '-' : esc(curSt)) + '</td><td>' + (mx == null ? '-' : esc(mx)) + '</td></tr>' }).join('') + '</table>';
+        + '<table style="margin:2px 0 6px;table-layout:fixed"><colgroup><col style="width:22%"><col><col><col></colgroup><tr><th></th><th>初期</th><th>現在</th><th>最大</th></tr>' + STN.map((n, j) => { const curSt = (g && g.at(6) && isK === !!s.sh) ? g.at(6).at(j) : null, mx = stMaxVal(f.st, j, SH_RNB); return '<tr><td>' + n + '</td><td>' + (f.st.at(0).at(j) == null ? '-' : esc(f.st.at(0).at(j))) + '</td><td>' + (curSt == null ? '-' : esc(curSt)) + '</td><td>' + (mx == null ? '-' : esc(mx)) + '</td></tr>' }).join('') + '</table>'
+        + (renNeed ? '<button type="button" class="chip on" id="rnbtn" style="width:100%;text-align:center;padding:8px;margin-top:4px">錬結シミュレーターで計算</button>' : '');
       $('#sheet').classList.add('on');
       $('#shrnb').onchange = e => { SH_RNB = +e.target.value || 1; sheet(i, f.k) };
+      const rnb = $('#rnbtn'); if (rnb) rnb.onclick = () => { $('#sheet').classList.remove('on'); SM.cur = 'ren'; renPickSw(s.n); simInit(); show(3) };
       document.querySelectorAll('#sb [data-k]').forEach(b => b.onclick = () => sheet(i, b.dataset.k))
     }
 
@@ -2326,9 +2332,11 @@
       const troops = (M.eqp || []).filter(x => x.at(1) === 'troop');
       const horses = [['', '馬なし']].concat((M.eqp || []).filter(x => x.at(1) === 'horse').map(x => [x.at(0), x.at(0)]));
       const treas = [['', '宝物なし']].concat((M.eqp || []).filter(x => x.at(1) === 'treasure').map(x => [x.at(0), x.at(0)]));
+      const cuAll = BTL_S.team.map(u => SW.some(x => x.n === u.n) ? btlCalcUnit(u, env, false) : null);
+      const spdOrd = cuAll.map((c, i) => c ? i : -1).filter(i => i >= 0).sort((a, b) => cuAll[b].spd - cuAll[a].spd || a - b);
       const teamHtml = preBar + BTL_S.team.map((u, i) => {
         const s = SW.find(x => x.n === u.n);
-        const cu = s ? btlCalcUnit(u, env, false) : null;
+        const cu = cuAll[i];
         const sl = btlSlots(s);
         const okTr = [['', 'なし']].concat(troops.filter(q => !s || q.at(4).includes(s.t)).map(q => [q.at(0), q.at(0)]));
         const eqCells = [0, 1, 2].map(j => {
@@ -2337,18 +2345,22 @@
           const h = btlDd('bt_eq' + i + '_' + j, curEq, btlTrLbl(curEq) || '装' + (j + 1), okTr);
           return bg ? h.replace('class="dd-b"', 'class="dd-b" style="background:' + bg + ';color:#26304a"') : h;
         }).join('');
-        return '<div class="card btl-unit" style="position:relative;z-index:' + (10 - i) + '">'
+        const nm = u.n ? u.n + (s && s.sh ? '・極' : '') : '刀剣を選択';
+        return '<div class="card btl-unit" data-slot="' + i + '" style="position:relative;z-index:' + (10 - i) + '">'
           + '<div class="btl-u-top">'
-          + '<span class="b" style="flex:none;padding:1px 5px;font-size:9.5px">' + (i === 0 ? '長' : i + 1) + '</span>'
-          + '<div style="flex:1.6;min-width:0">' + btlDd('bt_sw' + i, u.n, u.n || '刀剣を選択', swItems) + '</div>'
-          + (s ? '<input type="number" min="1" max="99" data-lv="' + i + '" value="' + u.lv + '" style="width:42px;flex:none;padding:2px 3px;font-size:11px;text-align:right;border-radius:7px" title="Lv">' : '')
-          + (cu ? '<div style="flex:1;min-width:0">' + btlDd('bt_ki' + i, u.ki, u.ki.replace(/\(.*\)/, ''), Object.keys(BTL_KI).map(x => [x, x])) + '</div>'
-            + '<button type="button" class="chip' + (u.shk ? ' on' : '') + '" data-shk="' + i + '" style="flex:none;padding:1.5px 5px;font-size:9.5px" title="真剣必殺">必</button>' : '')
-          + '</div>'
-          + (cu ? '<div class="btl-u-eq">'
+          + '<span class="b" data-drag="' + i + '" title="ドラッグで入れ替え" style="flex:none;padding:3px 7px;font-size:9.5px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none">' + (i === 0 ? '長' : i + 1) + '</span>'
+          + '<div style="flex:1.2;min-width:0">' + btlDd('bt_sw' + i, u.n, nm, swItems) + '</div>'
+          + (cu ? '<div class="btl-u-eq" style="flex:2.6;min-width:0">'
             + eqCells
             + btlDd('bt_hs' + i, u.hs, u.hs || '馬', horses)
             + btlDd('bt_tr' + i, u.tr, u.tr || '宝', treas)
+            + '</div>' : '')
+          + '</div>'
+          + (cu ? '<div class="btl-u-top" style="margin:3px 0 0">'
+            + '<span class="sub" style="flex:none">Lv</span><input type="number" min="1" max="99" data-lv="' + i + '" value="' + u.lv + '" style="width:44px;flex:none;padding:2px 3px;font-size:11px;text-align:right;border-radius:7px" title="Lv">'
+            + '<div style="flex:1;min-width:0">' + btlDd('bt_ki' + i, u.ki, u.ki.replace(/\(.*\)/, ''), Object.keys(BTL_KI).map(x => [x, x])) + '</div>'
+            + '<button type="button" class="chip' + (u.shk ? ' on' : '') + '" data-shk="' + i + '" style="flex:none;padding:1.5px 5px;font-size:9.5px" title="真剣必殺">必</button>'
+            + '<span class="b" style="flex:none" title="機動力と部隊内の順位">機動' + Math.round(cu.spd) + '・' + (spdOrd.indexOf(i) + 1) + '位</span>'
             + '</div>' : '')
           + '</div>';
       }).join('');
@@ -2469,6 +2481,11 @@
           [0, 1, 2].forEach(j => bindDd('bt_eq' + i + '_' + j, v => { BTL_S.activePre = -1; BTL_S.team[i].eq[j] = v }));
         }
         el.querySelectorAll('[data-lv]').forEach(inp => inp.onchange = e => { BTL_S.activePre = -1; BTL_S.team[+e.target.dataset.lv].lv = Math.max(1, Math.min(99, +e.target.value || 1)); re() });
+        el.querySelectorAll('[data-drag]').forEach(hd => hd.onpointerdown = e => {
+          e.preventDefault(); const from = +hd.dataset.drag; hd.setPointerCapture(e.pointerId); hd.closest('.btl-unit').style.opacity = '.55';
+          hd.onpointerup = ev => { const t = document.elementFromPoint(ev.clientX, ev.clientY), c = t && t.closest('[data-slot]'), to = c ? +c.dataset.slot : -1; if (to >= 0 && to !== from) { const a = BTL_S.team;[a[from], a[to]] = [a[to], a[from]]; BTL_S.activePre = -1 } re() };
+          hd.onpointercancel = () => re();
+        });
         el.querySelectorAll('[data-shk]').forEach(b => b.onclick = () => { const i = +b.dataset.shk; BTL_S.activePre = -1; BTL_S.team[i].shk = !BTL_S.team[i].shk; re() });
       }
       if (rightTab === 'dmg') {
@@ -2499,10 +2516,7 @@
     ];
     const RN_S = { sw: '', tgt: [0, 0, 0, 0], use: new Array(REN_M.length).fill(0), have: new Array(REN_M.length).fill(''), msg: '' };
     const RANBU_ADD = { 6: [1, 1, 1, 1], 7: [2, 2, 2, 2], 8: [4, 2, 2, 4], 9: [4, 4, 4, 4], 10: [14, 14, 14, 14] };
-    function renPickSw(name) {
-      RN_S.sw = name; RN_S.msg = '';
-      const s = SW.find(x => x.n === name);
-      if (!s) return;
+    function renTgt(s) {
       const fs = forms(s);
       const curForm = s.sh ? '極' : (s.cf || '初');
       const f = (fs.find(x => x.k === curForm) || fs.at(-1) || fs.at(0)).st;
@@ -2511,12 +2525,18 @@
       const curArr = s.g && Array.isArray(s.g.at(6)) ? s.g.at(6) : null;
       const rlv = s.g && s.g.at(0) ? +s.g.at(0) : 1;
       const rAdd = RANBU_ADD[rlv] || [0, 0, 0, 0];
-      RN_S.tgt = [1, 2, 3, 4].map((idx, j) => {
+      return [1, 2, 3, 4].map((idx, j) => {
         const mVal = (+mx.at(idx) || 0) + rAdd.at(j);
         const rawCur = curArr ? curArr.at(idx) : null;
         const cVal = rawCur != null && rawCur !== '' ? (+rawCur || 0) : (+ini.at(idx) || 0);
         return Math.max(0, mVal - cVal);
       });
+    }
+    function renPickSw(name) {
+      RN_S.sw = name; RN_S.msg = '';
+      const s = SW.find(x => x.n === name);
+      if (!s) return;
+      RN_S.tgt = renTgt(s);
       solveRen();
     }
     function solveRen() {
