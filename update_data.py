@@ -314,13 +314,16 @@ def ki_band(v):
 presets = []
 if '部隊編成' in wb.sheetnames:
     pw = wb['部隊編成']
-    by_name = {}
+    by_name = {}; last_name = None; filled = {}
     for r in range(2, pw.max_row + 1):
-        pname = norm(pw.cell(r, 1).value)
-        if not pname:
+        pname = norm(pw.cell(r, 1).value) or last_name      # 編成名が空欄なら上の行と同じ編成
+        sw_name = re.sub(r'・極$', '', norm(pw.cell(r, 3).value) or '')   # 「・極」は外す
+        if not pname or not sw_name:
             continue
-        slot = max(1, min(6, num(pw.cell(r, 2).value) or 1)) - 1
-        sw_name = norm(pw.cell(r, 3).value) or ''
+        last_name = pname
+        sn = num(pw.cell(r, 2).value)
+        slot = sn - 1 if sn and 1 <= sn <= 6 else min(5, filled.get(pname, 0))   # 枠番号が1〜6以外なら出現順
+        filled[pname] = filled.get(pname, 0) + 1
         g = gr.get(sw_name)
         if pname not in by_name:
             by_name[pname] = [{'n': '', 'lv': 1, 'rnb': 1, 'ki': '絶好調/好調(50~100)', 'eq': ['', '', ''], 'hs': '', 'tr': '', 'shk': False} for _ in range(6)]
@@ -335,6 +338,10 @@ if '部隊編成' in wb.sheetnames:
             'tr': norm(pw.cell(r, 9).value) or '',
             'shk': False
         }
+_own = {s['n'] for s in sw}
+print('  部隊編成: ' + ' / '.join(f"{p['name']}={sum(1 for u in p['team'] if u['n'])}振り" for p in presets))
+_bad = sorted({u['n'] for p in presets for u in p['team'] if u['n'] and u['n'] not in _own})
+if _bad: print('  名簿に無い刀剣名: ' + '、'.join(_bad))
 
 ### ---------------- 簡易チェック ----------------
 if len(sw) < 100 or len(ev) < 100 or len(rec) < 100: sys.exit(f'データ件数が少なすぎます（刀剣{len(sw)}・予定{len(ev)}・回想{len(rec)}）。Excelの列構成が変わっていないか確認してください。')
