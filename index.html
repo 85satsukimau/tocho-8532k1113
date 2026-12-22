@@ -1150,12 +1150,13 @@
 
     .btl-u-eq {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 3px
+      grid-template-columns: repeat(5, minmax(0, 30px));
+      gap: 2px;
+      flex: none;
     }
 
     .btl-unit .dd-b {
-      padding: 2px 4px;
+      padding: 2px 2px;
       font-size: 11px;
       border-radius: 7px;
       line-height: 1.25
@@ -1168,6 +1169,13 @@
     .btl-unit .dd-m div {
       padding: 4px 7px;
       font-size: 11.5px
+    }
+
+    .btl-unit .btl-u-eq .dd-m {
+      min-width: 96px
+    }
+    .btl-unit .btl-u-eq .dd:nth-child(n+4) .dd-m {
+      left: auto; right: 0
     }
 
     .btl-u-slot {
@@ -1190,7 +1198,7 @@
       <span id="pt"></span>
       <small id="ps"></small>
     </div>
-    <small id="pv_ver">v1.1.55</small>
+    <small id="pv_ver">v1.1.56</small>
   </header>
 
   <main>
@@ -1919,7 +1927,7 @@
       短刀: [1, 1, 1, 1, 1, 1, 1, 3, 5, 1], 脇差: [1, 1, 1, 1, 1, 1.03, 1, 2, 3, 1.5],
       打刀: [0.65, 1, 1.3, 1.3, 1, 1.03, 1.06, 1.15, 2, 2], 太刀: [0.85, 1.2, 1.1, 1.1, 0.9, 0.97, 1, 0.91, 1, 1],
       大太刀: [1, 0.9, 1, 1, 0.8, 1, 1, 0.6, 1, 1], 槍: [0.6, 0.6, 1.2, 1.2, 0.8, 0.95, 1, 0.97, 1.3, 1],
-      薙刀: [0.35, 0.2, 0.4, 1, 0.8, 1, 1, 1, 1, 1.7, 1], 剣: [1, 1, 1, 1, 1, 1, 1.15, 1, 3, 1],
+      薙刀: [0.35, 0.2, 0.4, 1, 0.8, 1, 1, 1, 1.7, 1], 剣: [1, 1, 1, 1, 1, 1, 1.15, 1, 3, 1],
       敵短刀: [1, 1, 1, 1, 1, 1, 1, 3, 5, 1], 敵脇差: [1, 1, 1, 1, 1, 1, 1.03, 1.5, 2, 1.5],
       敵打刀: [0.65, 1, 0.65, 1, 1, 1.04, 1, 1.5, 1.5, 2], 敵太刀: [0.85, 1.2, 0.85, 1, 0.9, 0.97, 1, 0.7, 1, 1],
       敵大太刀: [1, 0.9, 1, 1, 0.8, 1, 1, 0.6, 1, 1], 敵槍: [0.6, 0.6, 0.6, 1, 0.8, 0.95, 1, 0.6, 1, 1],
@@ -2349,7 +2357,7 @@
         return '<div class="card btl-unit" data-slot="' + i + '" style="position:relative;z-index:' + (10 - i) + '">'
           + '<div class="btl-u-top">'
           + '<span class="b" data-drag="' + i + '" title="ドラッグで入れ替え" style="flex:none;padding:3px 7px;font-size:9.5px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none">' + (i === 0 ? '長' : i + 1) + '</span>'
-          + '<div style="flex:1.2;min-width:0">' + btlDd('bt_sw' + i, u.n, nm, swItems) + '</div>'
+          + '<div style="flex:1.2;min-width:110px">' + btlDd('bt_sw' + i, u.n, nm, swItems) + '</div>'
           + (cu ? '<div class="btl-u-eq" style="flex:2.6;min-width:0">'
             + eqCells
             + btlDd('bt_hs' + i, u.hs, u.hs || '馬', horses)
