@@ -1198,7 +1198,7 @@
       <span id="pt"></span>
       <small id="ps"></small>
     </div>
-    <small id="pv_ver">v1.1.64</small>
+    <small id="pv_ver">v1.1.65</small>
   </header>
 
   <main>
@@ -2036,6 +2036,7 @@
       const eff = BTL_S.r74 === 'auto' ? autoR : BTL_S.r74;
       return { totRec, autoR, eff };
     }
+    const btlLine = env => BTL_S.line ?? Math.min(100, Math.ceil(50 + env.lapDec));
     function btlEnv() {
       const m = BTL_S.map;
       const b = (M.btl || []).find(x => x.at(3) === m || x.at(3) === m.replace(/（.*）|長距離|中距離|短距離/g, ''));
@@ -2143,7 +2144,7 @@
       const band = btlBand;
       const unit = (i, ki, e) => { const key = [i, band(ki), e.time, e.place, e.weather].join(); if (!cache.has(key)) cache.set(key, btlCalcUnit({ ...team[i], k0: ki }, e, false)); return cache.get(key) };
       const heal = btlHeals(mapKey), miss = new Set();
-      const ki0 = team.map(u => u.k0 ?? 90), line = BTL_S.line ?? 90;
+      const ki0 = team.map(u => u.k0 ?? 90), line = btlLine(btlEnv());
       const min = [...ki0], end = team.map(() => 0), mvp = team.map(() => 0), dmg = team.map(() => 0);
       const log = [];
       let ok = 0, lost = 0, collapsed = 0, broken = 0, fights = 0, wins = 0, runs = 0;
@@ -2249,7 +2250,7 @@
       if (!r || !r.log.length) return '';
       const n = r.log.length, W = 320, x = k => 22 + k / Math.max(1, n - 1) * (W - 26), y = v => 6 + (100 - v);
       const svg = '<svg viewBox="0 0 ' + W + ' 112" style="width:100%">' + [0, 20, 50, 100].map(v => '<line x1="22" x2="' + W + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--line)"/><text x="0" y="' + (y(v) + 3) + '" font-size="8" fill="var(--sub)">' + v + '</text>').join('')
-        + '<line x1="22" x2="' + W + '" y1="' + y(BTL_S.line ?? 90) + '" y2="' + y(BTL_S.line ?? 90) + '" stroke="#d6336c" stroke-width="1" stroke-dasharray="4 3"/><text x="' + W + '" y="' + (y(BTL_S.line ?? 90) - 2) + '" text-anchor="end" font-size="8" fill="#d6336c">維持ライン' + (BTL_S.line ?? 90) + '</text>'
+        + '<line x1="22" x2="' + W + '" y1="' + y(btlLine(btlEnv())) + '" y2="' + y(btlLine(btlEnv())) + '" stroke="#d6336c" stroke-width="1" stroke-dasharray="4 3"/><text x="' + W + '" y="' + (y(btlLine(btlEnv())) - 2) + '" text-anchor="end" font-size="8" fill="#d6336c">維持ライン' + (btlLine(btlEnv())) + '</text>'
         + r.names.map((_, i) => '<polyline fill="none" stroke="' + LC[i] + '" stroke-width="1.5" points="' + r.log.map((e, k) => x(k) + ',' + y(e.ki[i])).join(' ') + '"/>').join('') + '</svg>'
         + '<div class="sub">' + r.names.map((m, i) => '<span style="color:' + LC[i] + '">● ' + esc(m) + '</span>').join('　') + '</div>';
       return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>気力の推移（1回分の例）</b><button type="button" class="btn" id="bt_relog">別の例</button></div>' + svg + '</div>';
@@ -2557,11 +2558,11 @@
         body = btlGraphH(r) + '<div class="card" style="padding:10px 12px">'
           + '<div class="row" style="gap:6px;margin-bottom:6px">'
           + '<div><div class="sub">開始気力（全員に適用）</div><input type="number" min="0" max="100" id="bt_ki0" value="' + (BTL_S.team[0].k0 ?? 90) + '" style="padding:4px 8px"></div>'
-          + '<div><div class="sub">周の終わりの維持ライン</div><input type="number" min="0" max="100" id="bt_line" value="' + (BTL_S.line ?? 90) + '" style="padding:4px 8px"></div></div>'
+          + '<div><div class="sub">気力維持ライン（空欄で自動）</div><input type="number" min="0" max="100" id="bt_line" value="' + (btlLine(btlEnv())) + '" style="padding:4px 8px"></div></div>'
           + '<div class="row" style="gap:6px;align-items:center;margin-bottom:8px">'
           + '<div style="flex:1"><div class="sub">連続周回数</div><input type="number" min="1" max="100" id="bt_laps" value="' + laps + '" style="padding:4px 8px"></div>'
           + '</div>'
-          + (r ? '<div class="kv"><span>気力' + (BTL_S.line ?? 90) + '以上の維持</span><b>' + verdict + '（' + r.ok + '/' + trials + '回成功）</b></div>'
+          + (r ? '<div class="kv"><span>気力' + (btlLine(btlEnv())) + '以上の維持</span><b>' + verdict + '（' + r.ok + '/' + trials + '回成功）</b></div>'
             + '<div class="kv"><span>敗北 / 戦線崩壊 / 破壊</span><span>' + r.lost + ' / ' + r.collapsed + ' / ' + r.broken + '（全' + r.fights + '戦）</span></div>'
             + (r.miss.length ? '<div class="sub">データが無い敵・マス：' + esc(r.miss.join('、')) + '</div>' : '')
             + '<table><tr><th>隊員</th><th>平均誉</th><th>最低気力</th><th>終了時</th></tr>'
@@ -2645,7 +2646,7 @@
         const num = v => Math.max(0, Math.min(100, +v || 0));
         $('#bt_ki0').onchange = e => { BTL_S.team.forEach(u => u.k0 = num(e.target.value)); re() };
         if ($('#bt_adv')) $('#bt_adv').onclick = () => { BTL_S.adv = { key: simKey, list: btlAdvise(mapKey, laps, trials) }; re() };
-        $('#bt_line').onchange = e => { BTL_S.line = num(e.target.value); re() };
+        $('#bt_line').onchange = e => { BTL_S.line = e.target.value === '' ? undefined : num(e.target.value); re() };
         $('#bt_laps').onchange = e => { BTL_S.laps = Math.max(1, Math.min(100, +e.target.value || 20)); re() };
       }
     }
