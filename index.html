@@ -1198,7 +1198,7 @@
       <span id="pt"></span>
       <small id="ps"></small>
     </div>
-    <small id="pv_ver">v1.1.61</small>
+    <small id="pv_ver">v1.1.62</small>
   </header>
 
   <main>
@@ -1646,7 +1646,7 @@
       el.innerHTML = topCard + tabs + body;
       const re = () => renderSimExp(el);
       const bindDd = (id, fn) => { const d = $('#' + id); if (!d) return; d.querySelector('.dd-b').onclick = e => { e.stopPropagation(); const o = d.classList.contains('on'); document.querySelectorAll('.dd.on').forEach(x => x.classList.remove('on')); if (!o) d.classList.add('on') }; d.querySelector('.dd-m').onclick = e => { const it = e.target.closest('[data-v]'); if (it) { fn(it.dataset.v); re() } } };
-      bindDd('ex_btl', v => { EXP_S.code = v });
+      bindDd('ex_btl', v => { EXP_S.code = BTL_S.map = v; BTL_S.r74 = 'auto' });
       $('#ex_lap').onchange = e => { EXP_S.laps = Math.max(1, +e.target.value || 1); re() };
       $('#ex_etabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { EXP_S.tab = b.dataset.t; re() } };
       if (EXP_S.tab === 'calc') {
@@ -2016,6 +2016,7 @@
           shk: !!u.shk
         };
       });
+      BTL_S.team.forEach(u => { const s = SW.find(x => x.n === u.n); if (s) u.eq = u.eq.map(q => btlCanEq(s, q) ? q : '') });
       BTL_S.activePre = idx;
     }
     function btlApplySw(slot, name) {
@@ -2026,7 +2027,7 @@
       u.lv = s.g && s.g.at(1) ? s.g.at(1) : (s.sh ? 50 : 80);
       u.rnb = s.g && s.g.at(0) ? s.g.at(0) : 1;
       const sl = btlSlots(s);
-      u.eq = [0, 1, 2].map(j => j < sl ? (u.eq.at(j) || '') : '');
+      u.eq = [0, 1, 2].map(j => j < sl && btlCanEq(s, u.eq[j]) ? (u.eq[j] || '') : '');
     }
     function btlResolve74(env) {
       const us = BTL_S.team.map(u => btlCalcUnit(u, env, false)).filter(Boolean);
@@ -2144,6 +2145,7 @@
       const heal = btlHeals(mapKey), miss = new Set();
       const ki0 = BTL_S.ki0 ?? 90, line = BTL_S.line ?? 90;
       const min = team.map(() => ki0), end = team.map(() => 0), mvp = team.map(() => 0), dmg = team.map(() => 0);
+      const log = [];
       let ok = 0, lost = 0, collapsed = 0, broken = 0, fights = 0;
       for (let t = 0; t < trials; t++) {
         const ki = team.map(() => ki0); let good = true, hp = [], trp = [];
@@ -2152,6 +2154,7 @@
           const route = btlRollRoute(mapKey);
           if (!route.length || team.every((_, i) => hp[i] === 0)) break;
           team.forEach((_, i) => { if (hp[i] !== 0) { ki[i] = Math.max(0, ki[i] - env.lapDec); min[i] = Math.min(min[i], ki[i]) } });
+          if (!t) log.push({ l, ki: [...ki] });
           for (const row of route) {
             const e = btlNodeEnv(env, row), c = btlParties(mapKey, row[1]), p = c[Math.floor(Math.random() * c.length)];
             const f = p ? btlFoes(p, e) : { list: [], miss: [row[1] + 'マス'] };
@@ -2169,6 +2172,7 @@
               dmg[i] += res.A[n].dmg;
               ki[i] = Math.min(100, ki[i] + (i === 0 ? 3 : 0) + (isMvp ? 10 : 0) + (BTL_S.rankS && res.rank === 'S' ? 1 : 0));
             });
+            if (!t) log.push({ l, node: row[1], rank: res.rank, mvp: res.mvp ? alive[res.mvp.slot] : -1, ki: [...ki], hp: [...hp], trp: [...trp] });
             if (res.rank === '敗北') { good = false; break }
           }
           team.forEach((_, i) => { if (hp[i] !== 0 && ki[i] < line) good = false });
@@ -2176,7 +2180,49 @@
         if (good) ok++;
         ki.forEach((k, i) => end[i] += k / trials);
       }
-      return { names: team.map(u => u.n), min, end, mvp: mvp.map(v => v / trials), dmg: dmg.map(v => v / trials), ok, lost, collapsed, broken, fights, heal, miss: [...miss] };
+      return { names: team.map(u => u.n), min, end, mvp: mvp.map(v => v / trials), dmg: dmg.map(v => v / trials), ok, lost, collapsed, broken, fights, heal, miss: [...miss], log };
+    }
+    const btlCanEq = (s, n) => { const q = (M.eqp || []).find(x => x[0] === n); return !q || q[1] !== 'troop' || q[4].includes(s.t) };
+    const PK = { q: '', t: '', k: 'lv' };
+    function btlPickSw(slot, done) {
+      const K = [['lv', 'Lv順', s => s.g?.[1] ?? 0], ['ranbu', '乱舞順', s => s.g?.[0] ?? 0], ['spd', '機動順', s => +(s.g?.[6]?.[3] ?? 0)], ['scout', '偵察順', s => +(s.g?.[6]?.[5] ?? 0)], ['no', '番号順', s => -s.no]];
+      const own = SW.filter(s => s.own), types = Object.keys(TK).filter(t => own.some(s => s.t === t));
+      const chip = (a, v, l, on) => '<button type="button" class="chip' + (on ? ' on' : '') + '" data-' + a + '="' + v + '">' + l + '</button>';
+      const bar = h => '<div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0 0 6px;padding:0">' + h + '</div>';
+      $('#sb').innerHTML = '<div class="row" style="align-items:center"><div class="big">' + (slot + 1) + '番目の男士</div><button class="xbtn" aria-label="閉じる">×</button></div><input id="pk_q" placeholder="名前で検索" value="' + esc(PK.q) + '" style="margin-bottom:8px"><div id="pk_b"></div>';
+      const draw = () => {
+        const f = K.find(x => x[0] === PK.k)[2];
+        const list = own.filter(s => (!PK.t || s.t === PK.t) && s.n.includes(PK.q.trim())).sort((a, b) => f(b) - f(a) || a.no - b.no);
+        $('#pk_b').innerHTML = bar(chip('pt', '', 'すべて', !PK.t) + types.map(t => chip('pt', t, t, PK.t === t)).join('')) + bar(K.map(x => chip('pk', x[0], x[1], PK.k === x[0])).join(''))
+          + '<div class="it" data-n=""><span class="sub">（未編成にする）</span></div>'
+          + list.map(s => { const at = BTL_S.team.findIndex(u => u.n === s.n); return '<div class="it" data-n="' + esc(s.n) + '"><div class="m"><b>' + esc(s.n + (s.sh ? '・極' : '')) + lvT(s) + '</b><span class="sub">' + esc(s.t) + '・機動' + esc(s.g?.[6]?.[3] ?? '-') + '・偵察' + esc(s.g?.[6]?.[5] ?? '-') + '</span></div>' + (at >= 0 ? '<span class="b">' + (at + 1) + '番目</span>' : '') + '</div>' }).join('');
+      };
+      $('#pk_q').oninput = e => { PK.q = e.target.value; draw() };
+      $('#pk_b').onclick = e => {
+        e.stopPropagation();
+        const c = e.target.closest('[data-pt],[data-pk],[data-n]'); if (!c) return;
+        const d = c.dataset;
+        if (d.pt !== undefined) { PK.t = d.pt; return draw() }
+        if (d.pk) { PK.k = d.pk; return draw() }
+        const t = BTL_S.team, at = t.findIndex(u => d.n && u.n === d.n);
+        if (at >= 0)[t[at], t[slot]] = [t[slot], t[at]]; else btlApplySw(slot, d.n);
+        BTL_S.activePre = -1; $('#sheet').classList.remove('on'); done();
+      };
+      draw(); $('#sheet').classList.add('on');
+    }
+    function btlLogH(r) {
+      if (!r || !r.log.length) return '<div class="card"><div class="sub">表示できる戦闘がありません。</div></div>';
+      const n = r.log.length, W = 320, x = k => 22 + k / Math.max(1, n - 1) * (W - 26), y = v => 6 + (100 - v);
+      const svg = '<svg viewBox="0 0 ' + W + ' 112" style="width:100%">' + [0, 20, 50, 100].map(v => '<line x1="22" x2="' + W + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--line)"/><text x="0" y="' + (y(v) + 3) + '" font-size="8" fill="var(--sub)">' + v + '</text>').join('')
+        + r.names.map((_, i) => '<polyline fill="none" stroke="' + LC[i] + '" stroke-width="1.5" points="' + r.log.map((e, k) => x(k) + ',' + y(e.ki[i])).join(' ') + '"/>').join('') + '</svg>'
+        + '<div class="sub">' + r.names.map((m, i) => '<span style="color:' + LC[i] + '">● ' + esc(m) + '</span>').join('　') + '</div>';
+      const laps = [...new Set(r.log.map(e => e.l))];
+      const tables = laps.map(l => {
+        let prev; const es = r.log.filter(e => e.l === l);
+        const rows = es.map(e => { const h = '<tr><td style="white-space:nowrap">' + (e.node ? esc(e.node) + ' ' + e.rank : '周の開始') + '</td>' + e.ki.map((k, i) => { const d = prev ? k - prev[i] : 0; return '<td style="white-space:nowrap">' + (e.mvp === i ? '★' : '') + Math.round(k) + (d ? '<small>(+' + Math.round(d) + ')</small>' : '') + (e.node && e.hp[i] !== undefined ? '<div class="sub">' + (e.hp[i] ? '生' + e.hp[i] + ' 刀' + e.trp[i] : '離脱') + '</div>' : '') + '</td>' }).join('') + '</tr>'; prev = e.ki; return h }).join('');
+        return '<details class="card"' + (l ? '' : ' open') + '><summary>' + (l + 1) + '周目　<span class="sub">' + es.filter(e => e.node).map(e => e.rank).join('・') + '</span></summary><div style="overflow-x:auto"><table style="font-size:11.5px"><tr><th>マス</th>' + r.names.map(m => '<th>' + esc(m) + '</th>').join('') + '</tr>' + rows + '</table></div></details>';
+      }).join('');
+      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>気力の推移（1回分の例）</b><button type="button" class="btn" id="bt_relog">別の例</button></div>' + svg + '<div class="sub">★＝誉。上の成功回数は全試行の集計です。</div></div>' + tables;
     }
     const BTL_HITS = { 短刀: 3, 脇差: 2, 打刀: 2 };
     function btlSimBattle(allies, enemies, env) {
@@ -2319,6 +2365,20 @@
       const units = [...allies, ...enemies];
       const uName = u => u.isEnemy ? '[敵] ' + u.name + '（' + u.nodes.join('・') + '）' : u.name;
       const noCur = allies.filter(a => a.noCur).map(a => a.name);
+      const laps = Math.max(1, Math.min(100, +BTL_S.laps || 20)), trials = 20;
+      const has = M.foe && nodes.length && (M.benm || []).some(x => x[0] === mapKey);
+      const simKey = JSON.stringify([BTL_S.team, mapKey, BTL_S.myFm, BTL_S.enFm, BTL_S.nitou, BTL_S.kebi7, laps, BTL_S.ki0, BTL_S.line, BTL_S.rankS]);
+      if (BTL_S.simKey !== simKey) {
+        BTL_S.simRes = has && allies.length ? btlLoopKi(env, mapKey, laps, trials) : null;
+        BTL_S.simKey = simKey;
+      }
+      const r = BTL_S.simRes;
+      EXP_S.code = BTL_S.map;
+      const xp = expCalc(), ng = r ? r.lost + r.collapsed + r.broken : 0;
+      const sumBar = '<div id="bt_sum" style="background:var(--chip);border-radius:10px;padding:6px 9px;margin-bottom:6px;cursor:pointer">'
+        + (r && r.fights ? '<b>' + (r.miss.length ? '判定不可（敵データ不足）' : r.ok === trials ? '◎ 周回できる' : r.ok ? '△ 運次第' : '× 周回できない') + '</b> <span class="sub">' + laps + '周を' + trials + '回中' + r.ok + '回成功・終了時の最低気力' + Math.round(Math.min(...r.end)) + (ng ? '・敗北/崩壊/破壊あり' : '') + '　▶ログ</span>' : '<span class="sub">部隊か敵データがないため判定できません</span>')
+        + (xp && xp.b.at(3) === BTL_S.map ? '<div class="sub">経験値/周：隊員' + Math.round(xp.u1).toLocaleString() + '・主' + Math.round(xp.m1).toLocaleString() + (xp.sw ? '　' + esc(xp.sw.n) + 'の目標まで' + Math.ceil(xp.needLaps) + '周' : '') + '</div>' : '')
+        + '</div>';
       const r74Bar = is74 ? '<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:6px;padding:6px 8px;background:var(--chip);border-radius:10px">'
         + '<span class="sub" style="font-weight:700">7-4ルート(偵察:' + r74.totRec + ')：</span>'
         + [['auto', '自動(' + r74.autoR.replace('7-4', '') + ')'], ['7-4長距離', '長距離'], ['7-4中距離', '中距離'], ['7-4短距離', '短距離']].map(([k, l]) => '<button type="button" class="chip' + (BTL_S.r74 === k ? ' on' : '') + '" data-r74="' + k + '" style="padding:2px 8px;font-size:11px">' + l + '</button>').join('')
@@ -2328,6 +2388,7 @@
         + '<div style="flex:1.1"><div class="sub">合戦場（戦場情報）</div>' + btlDd('bt_map', BTL_S.map, BTL_S.map, infoMaps.length ? infoMaps : BTL_ENM_MAPS.map(x => [x, x])) + '</div>'
         + '</div>'
         + r74Bar
+        + sumBar
         + '<div class="row" style="gap:6px;margin-bottom:6px">'
         + '<div><div class="sub">自陣形</div>' + btlDd('bt_mfm', BTL_S.myFm, BTL_S.myFm, Object.keys(BTL_FM).map(x => [x, x])) + '</div>'
         + '<div><div class="sub">敵陣形</div>' + btlDd('bt_efm', BTL_S.enFm, BTL_S.enFm, Object.keys(BTL_FM).map(x => [x, x])) + '</div>'
@@ -2380,7 +2441,7 @@
         return '<div class="card btl-unit" data-slot="' + i + '" style="position:relative;z-index:' + (10 - i) + '">'
           + '<div class="btl-u-top">'
           + '<span class="b" data-drag="' + i + '" title="ドラッグで入れ替え" style="flex:none;padding:3px 7px;font-size:9.5px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none">' + (i === 0 ? '長' : i + 1) + '</span>'
-          + '<div style="flex:none;width:110px">' + btlDd('bt_sw' + i, u.n, nm, swItems) + '</div>'
+          + '<div style="flex:none;width:110px">' + '<button type="button" class="dd-b" data-pick="' + i + '"><span>' + esc(nm) + '</span></button>' + '</div>'
           + (cu ? '<div class="btl-u-eq" style="flex:2.6;min-width:0">'
             + eqCells
             + btlDd('bt_hs' + i, u.hs, u.hs || '馬', horses)
@@ -2397,17 +2458,9 @@
       }).join('');
 
       const tabs = '<div class="chips" id="bt_tabs" style="margin-bottom:8px">'
-        + [['team', '部隊編成'], ['dmg', 'ダメージ'], ['spd', '機動順'], ['sim', '誉・遠戦順'], ['loop', '無限周回・気力'], ['foe', '敵編成']].map(([k, l]) => '<button type="button" class="chip' + (k === 'team' ? ' btl-tab-team' : '') + (rightTab === k ? ' on' : '') + '" data-t="' + k + '">' + l + '</button>').join('')
+        + [['team', '部隊編成'], ['dmg', 'ダメージ'], ['spd', '機動順'], ['sim', '誉・遠戦順'], ['loop', '無限周回・気力'], ['foe', '敵編成'], ['log', '戦闘ログ']].map(([k, l]) => '<button type="button" class="chip' + (k === 'team' ? ' btl-tab-team' : '') + (rightTab === k ? ' on' : '') + '" data-t="' + k + '">' + l + '</button>').join('')
         + '</div>';
 
-      const laps = Math.max(1, Math.min(100, +BTL_S.laps || 20)), trials = 20;
-      const has = M.foe && nodes.length && (M.benm || []).some(x => x[0] === mapKey);
-      const simKey = JSON.stringify([BTL_S.team, mapKey, BTL_S.myFm, BTL_S.enFm, BTL_S.nitou, BTL_S.kebi7, laps, BTL_S.ki0, BTL_S.line, BTL_S.rankS]);
-      if ((rightTab === 'sim' || rightTab === 'loop') && BTL_S.simKey !== simKey) {
-        BTL_S.simRes = has && allies.length ? btlLoopKi(env, mapKey, laps, trials) : null;
-        BTL_S.simKey = simKey;
-      }
-      const r = BTL_S.simRes;
 
       let body = '';
       if (rightTab === 'team') {
@@ -2449,6 +2502,8 @@
             + r.names.map((n, i) => '<tr><td>' + esc(n) + '</td><td>' + Math.round(r.dmg[i] / laps) + '</td><td>' + (r.mvp[i] / laps).toFixed(2) + '</td><td><b>' + Math.round(r.mvp[i] / sum * 100) + '%</b></td></tr>').join('') + '</table>'
             : '<div class="sub">このマップの敵データがないか、部隊が未編成です。</div>')
           + '</div>';
+      } else if (rightTab === 'log') {
+        body = btlLogH(r);
       } else if (rightTab === 'foe') {
         body = nodes.map(n => '<div class="card" style="padding:8px 10px"><b>' + esc(n[1]) + 'マス' + (n[2] === 'ボス' ? '（ボス）' : '') + '</b> <span class="sub">' + esc(n[4] || '') + '</span>'
           + (btlParties(mapKey, n[1]).map((p, i) => { const f = btlFoes(p, btlNodeEnv(env, n)); return '<div style="border-top:1px solid var(--line);margin-top:6px;padding-top:4px"><div class="sub">' + esc(p[2] || '部隊' + (i + 1)) + '　合計生存' + p[4] + '・刀装' + p[5] + '</div>'
@@ -2484,6 +2539,8 @@
       bindDd('bt_mfm', v => { BTL_S.myFm = v });
       bindDd('bt_efm', v => { BTL_S.enFm = v });
       if ($('#bt_kb7')) $('#bt_kb7').onclick = () => { BTL_S.kebi7 = !BTL_S.kebi7; re() };
+      $('#bt_sum').onclick = () => { BTL_S.tab = 'log'; re() };
+      if ($('#bt_relog')) $('#bt_relog').onclick = () => { BTL_S.simKey = ''; re() };
       $('#bt_tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { BTL_S.tab = b.dataset.t; re() } };
       if (isWide || rightTab === 'team') {
         if ($('#bt_psave')) $('#bt_psave').onclick = () => {
@@ -2509,16 +2566,23 @@
           re();
         });
         for (let i = 0; i < 6; i++) {
-          bindDd('bt_sw' + i, v => { BTL_S.activePre = -1; btlApplySw(i, v) });
           bindDd('bt_ki' + i, v => { BTL_S.activePre = -1; BTL_S.team[i].ki = v });
           bindDd('bt_hs' + i, v => { BTL_S.activePre = -1; BTL_S.team[i].hs = v });
           bindDd('bt_tr' + i, v => { BTL_S.activePre = -1; BTL_S.team[i].tr = v });
           [0, 1, 2].forEach(j => bindDd('bt_eq' + i + '_' + j, v => { BTL_S.activePre = -1; BTL_S.team[i].eq[j] = v }));
         }
+        el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => btlPickSw(+b.dataset.pick, re));
         el.querySelectorAll('[data-lv]').forEach(inp => inp.onchange = e => { BTL_S.activePre = -1; BTL_S.team[+e.target.dataset.lv].lv = Math.max(1, Math.min(99, +e.target.value || 1)); re() });
         el.querySelectorAll('[data-drag]').forEach(hd => hd.onpointerdown = e => {
-          e.preventDefault(); const from = +hd.dataset.drag; hd.setPointerCapture(e.pointerId); hd.closest('.btl-unit').style.opacity = '.55';
-          hd.onpointerup = ev => { const t = document.elementFromPoint(ev.clientX, ev.clientY), c = t && t.closest('[data-slot]'), to = c ? +c.dataset.slot : -1; if (to >= 0 && to !== from) { const a = BTL_S.team;[a[from], a[to]] = [a[to], a[from]]; BTL_S.activePre = -1 } re() };
+          e.preventDefault(); const from = +hd.dataset.drag, card = hd.closest('.btl-unit'), y0 = e.clientY;
+          const others = [...el.querySelectorAll('[data-slot]')].filter(c => c !== card); let to = -1;
+          hd.setPointerCapture(e.pointerId);
+          Object.assign(card.style, { zIndex: 40, opacity: '.92', outline: '2px solid var(--navy)', boxShadow: '0 12px 28px rgba(0,0,0,.3)' });
+          hd.onpointermove = ev => {
+            card.style.transform = 'translateY(' + (ev.clientY - y0) + 'px) scale(1.03)'; to = -1;
+            others.forEach(c => { const q = c.getBoundingClientRect(), on = ev.clientY >= q.top && ev.clientY <= q.bottom; if (on) to = +c.dataset.slot; c.style.outline = on ? '3px dashed var(--ac2)' : '' });
+          };
+          hd.onpointerup = () => { if (to >= 0) { const t = BTL_S.team;[t[from], t[to]] = [t[to], t[from]]; BTL_S.activePre = -1 } re() };
           hd.onpointercancel = () => re();
         });
         el.querySelectorAll('[data-shk]').forEach(b => b.onclick = () => { const i = +b.dataset.shk; BTL_S.activePre = -1; BTL_S.team[i].shk = !BTL_S.team[i].shk; re() });
