@@ -66,22 +66,22 @@ for r in R:
     if w.cell(r, 9).value != '初' or not w.cell(r, 6).value: continue
     nn = norm(w.cell(r, 6).value)
     if tk.match(nn): continue                      # 髭切・特一 などは「段階」として扱う
-    s = dict(name=nn, no=w.cell(r, 5).value, tousyu=w.cell(r, 10).value, touha=w.cell(r, 11).value,
-             rare=w.cell(r, 12).value, slot=w.cell(r, 13).value, implDate=dt(w.cell(r, 7).value), stats=stats(r))
-    s['obtain'] = {str(hdr[c]): str(w.cell(r, c).value) for c in range(73, 83)
-                   if c not in(80, 81) and w.cell(r, c).value not in (None, False, '') and hdr[c]}
+    s = dict(n=nn, no=w.cell(r, 5).value, t=w.cell(r, 10).value, s=w.cell(r, 11).value,
+             r=w.cell(r, 12).value, sl=w.cell(r, 13).value, d=dt(w.cell(r, 7).value), st=stats(r))
+    s['get'] = {str(hdr[c]): str(w.cell(r, c).value) for c in range(73, 83)
+                if c not in(80, 81) and w.cell(r, c).value not in (None, False, '') and hdr[c]}
     fm = []; prevN = cv(w.cell(r, 14).value); lastO = cv(w.cell(r, 15).value); rr = r + 1
     while rr <= w.max_row:
         m = tk.match(norm(w.cell(rr, 6).value or ''))
         if not m or m.group(1) != nn: break
-        fm.append(dict(form='特' + m.group(2), lv=prevN, stats=stats(rr)))
+        fm.append(dict(k='特' + m.group(2), lv=prevN, st=stats(rr)))
         if w.cell(rr, 1).value is True: cfm[nn] = '特' + m.group(2)
         prevN = cv(w.cell(rr, 14).value); lastO = cv(w.cell(rr, 15).value) or lastO; rr += 1
-    if fm: s['tokuForms'] = fm
-    s['tokuLevels'] = [None if fm else cv(w.cell(r, 14).value), lastO]
+    if fm: s['fm'] = fm
+    s['tl'] = [None if fm else cv(w.cell(r, 14).value), lastO]
     kr = rows.get(nn + '・極')
     if kr and w.cell(kr, 9).value == '極':
-        s['kiwame'] = dict(implDate=dt(w.cell(kr, 7).value), slot=w.cell(kr, 13).value, stats=stats(kr), unimpl=1 if w.cell(kr, 4).value == '未' else 0)
+        s['kx'] = dict(d=dt(w.cell(kr, 7).value), sl=w.cell(kr, 13).value, st=stats(kr), u=1 if w.cell(kr, 4).value == '未' else 0)
     sw.append(s)
     if kr and dt(w.cell(kr, 8).value): kgot[nn] = dt(w.cell(kr, 8).value)
     if w.cell(r, 1).value is True: own.append(nn)
@@ -131,7 +131,7 @@ for r in range(3, h.max_row + 1):
         rec.append([int(b)] + [h.cell(r, c).value for c in (3, 4, 5, 6)])
         if h.cell(r, 1).value is True: rc.append(int(b))
 
-# ---------------- 戦場・必要経験値（シミュレーター用） ----------------
+### ---------------- 戦場・必要経験値（シミュレーター用） ----------------
 b_ws = wb['戦場']
 btl = []
 sp_map = {'過去':0.6, '異去':0.9, '大阪城':0.6, '拡充':1.0, '秘宝の里':0.8, '江戸城':1.0, '戦術強化訓練':1/3}
@@ -301,7 +301,7 @@ for row in b_enm:
         if e: foe[e] = enm_all[e]
 if miss: print(f'  敵一覧に無い敵 {len(miss)}種: ' + ', '.join(sorted(miss)[:10]))
 
-# ---------------- 部隊編成（戦闘シミュレーター用） ----------------
+### ---------------- 部隊編成（戦闘シミュレーター用） ----------------
 def ki_band(v):
     s = norm(v) or ''
     if s in ('絶好調/好調(50~100)', '普通(20~49)', '疲労(10~19)', '重疲労/疲労困憊(0~9)'):
@@ -326,29 +326,29 @@ if '部隊編成' in wb.sheetnames:
         filled[pname] = filled.get(pname, 0) + 1
         g = gr.get(sw_name)
         if pname not in by_name:
-            by_name[pname] = [{'name': '', 'lv': 1, 'ranbu': 1, 'kiryoku': '絶好調/好調(50~100)', 'equips': ['', '', ''], 'horse': '', 'treasure': '', 'shinken': False} for _ in range(6)]
+            by_name[pname] = [{'n': '', 'lv': 1, 'rnb': 1, 'ki': '絶好調/好調(50~100)', 'eq': ['', '', ''], 'hs': '', 'tr': '', 'shk': False} for _ in range(6)]
             presets.append({'name': pname, 'team': by_name[pname]})
         by_name[pname][slot] = {
-            'name': sw_name,
+            'n': sw_name,
             'lv': (g[1] if g and g[1] is not None else 1),
-            'ranbu': (g[0] if g and g[0] is not None else 1),
-            'kiryoku': ki_band(pw.cell(r, 4).value),
-            'equips': [norm(pw.cell(r, c).value) or '' for c in (5, 6, 7)],
-            'horse': norm(pw.cell(r, 8).value) or '',
-            'treasure': norm(pw.cell(r, 9).value) or '',
-            'shinken': False
+            'rnb': (g[0] if g and g[0] is not None else 1),
+            'ki': ki_band(pw.cell(r, 4).value),
+            'eq': [norm(pw.cell(r, c).value) or '' for c in (5, 6, 7)],
+            'hs': norm(pw.cell(r, 8).value) or '',
+            'tr': norm(pw.cell(r, 9).value) or '',
+            'shk': False
         }
-_own = {s['name'] for s in sw}
-print('  部隊編成: ' + ' / '.join(f"{p['name']}={sum(1 for u in p['team'] if u['name'])}振り" for p in presets))
-_bad = sorted({u['name'] for p in presets for u in p['team'] if u['name'] and u['name'] not in _own})
+_own = {s['n'] for s in sw}
+print('  部隊編成: ' + ' / '.join(f"{p['name']}={sum(1 for u in p['team'] if u['n'])}振り" for p in presets))
+_bad = sorted({u['n'] for p in presets for u in p['team'] if u['n'] and u['n'] not in _own})
 if _bad: print('  名簿に無い刀剣名: ' + '、'.join(_bad))
 
 ### ---------------- 簡易チェック ----------------
 if len(sw) < 100 or len(ev) < 100 or len(rec) < 100: sys.exit(f'データ件数が少なすぎます（刀剣{len(sw)}・予定{len(ev)}・回想{len(rec)}）。Excelの列構成が変わっていないか確認してください。')
 
 start_date = dt(wb['本丸情報']['B3'].value) if '本丸情報' in wb.sheetnames else None
-MASTER = dict(swords=sw, events=ev, kaisouList=rec, battlefields=btl, expTable=exp_tbl, battleMaps=b_maps, battleEnemies=b_enm, enemySimuList=foe, enemyDetails=enemies, equips=equips, ranbuStats=ranbu_st)
-MINE = dict(owned=own, kengenDates=got, growth=gr, tags=tg, kaisouDone=rc, kiwameDates=kgot, currentForm=cfm, resources=res, startDate=start_date, teamPresets=presets)   # 自分のゲームデータ（非公開）
+MASTER = dict(sw=sw, ev=ev, rec=rec, btl=btl, exp=exp_tbl, bmap=b_maps, benm=b_enm, foe=foe, enm=enemies, eqp=equips, rnb=ranbu_st)
+MINE = dict(own=own, got=got, gr=gr, tg=tg, rc=rc, kgot=kgot, cf=cfm, res=res, start=start_date, presets=presets)   # 自分のゲームデータ（非公開）
 dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':'), default=str).replace('</', '<\\/')
 
 # ---------------- HTML のデータ部分だけ差し替え ----------------
