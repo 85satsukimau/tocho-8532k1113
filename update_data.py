@@ -392,11 +392,12 @@ dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':'), defaul
 # ---------------- HTML のデータ部分だけ差し替え ----------------
 html = open(HTML, encoding='utf8').read()
 def swap(h, ident, obj):
-    pat = re.compile(r'(<script type="application/json" id="%s">)(.*?)(</script>)' % ident, re.S)
+    pat = re.compile(r'(<script\s+type="application/json"\s+id="%s"\s*>)(.*?)(</script>)' % ident, re.S)
     if not pat.search(h): sys.exit(f'HTML に id="{ident}" のデータ部分が見つかりません。')
     return pat.sub(lambda m: m.group(1) + dump(obj) + m.group(3), h, count=1)
+new_html = swap(swap(html, 'm', MASTER), 'u', MINE)   # 差し込みに失敗したら、ここで終わる（元の HTML はそのまま）
 shutil.copyfile(HTML, HTML + '.bak')
-open(HTML, 'w', encoding='utf8').write(swap(swap(html, 'm', MASTER), 'u', MINE))
+open(HTML, 'w', encoding='utf8').write(new_html)
 
 last = max(e[1] for e in ev if e[1])
 print(f'更新しました: {HTML}（元の版は {HTML}.bak）')
