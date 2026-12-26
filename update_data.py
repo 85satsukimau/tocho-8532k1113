@@ -346,9 +346,47 @@ if _bad: print('  名簿に無い刀剣名: ' + '、'.join(_bad))
 ### ---------------- 簡易チェック ----------------
 if len(sw) < 100 or len(ev) < 100 or len(rec) < 100: sys.exit(f'データ件数が少なすぎます（刀剣{len(sw)}・予定{len(ev)}・回想{len(rec)}）。Excelの列構成が変わっていないか確認してください。')
 
+### ---------------- 出力の形に整える（番号の並びを名前付きにする） ----------------
+def named(keys, row): return dict(zip(keys.split(), row))
+def stats_out(st): return named('initial max', st)
+def sword_out(s):
+    o = dict(name=s['n'], touchouNo=s['no'], toushu=s['t'], touha=s['s'], rare=s['r'], tousouSlots=s['sl'],
+             jissouDate=s['d'], stats=stats_out(s['st']), obtainFrom=s['get'])
+    if 'fm' in s: o['tokuForms'] = [dict(formName=f['k'], lv=f['lv'], stats=stats_out(f['st'])) for f in s['fm']]
+    o['needLv'] = named('toku shugyou', s['tl'])
+    if 'kx' in s:
+        k = s['kx']
+        o['kiwame'] = dict(jissouDate=k['d'], tousouSlots=k['sl'], stats=stats_out(k['st']), isUnreleased=k['u'])
+    return o
+def map_out(b):
+    m = named('era area name code arujiExp danshiExp lapMinutes resources fragments info drops hasKebiishi masuCount', b)
+    m['info'] = named('difficulty recLv kiryokuDown place time weather horse toushu tousou kaisouNo', m['info'])
+    m['drops'] = named('normal boss common normalOnly bossOnly kebiishi', m['drops'])
+    return m
+def unit_out(u):
+    return dict(swordName=u['n'], lv=u['lv'], ranbu=u['rnb'], kiryoku=u['ki'], tousouList=u['eq'],
+                horse=u['hs'], treasure=u['tr'], isHissatsu=u['shk'])
+
 start_date = dt(wb['本丸情報']['B3'].value) if '本丸情報' in wb.sheetnames else None
-MASTER = dict(sw=sw, ev=ev, rec=rec, btl=btl, exp=exp_tbl, bmap=b_maps, benm=b_enm, foe=foe, enm=enemies, eqp=equips, rnb=ranbu_st)
-MINE = dict(own=own, got=got, gr=gr, tg=tg, rc=rc, kgot=kgot, cf=cfm, res=res, start=start_date, presets=presets)   # 自分のゲームデータ（非公開）
+MASTER = dict(
+    swords=[sword_out(x) for x in sw],
+    schedules=[named('lane start end category title detail', x) for x in ev],
+    kaisou=[named('no name members place condition', x) for x in rec],
+    maps=[map_out(x) for x in btl],
+    expTable=exp_tbl,
+    masuList=[named('map id type exp env next col7 hakai', x) for x in b_maps],
+    enemyParties=[named('map masu label enemyNames totalHp totalTousou col12 enemyIds', x) for x in b_enm],
+    enemies={k: named('map name stage type lv equips stats', v) for k, v in foe.items()},
+    simuEnemies=enemies,
+    equips=[named('name group kind stats toushuList', x) for x in equips],
+    ranbuJoushou=ranbu_st)
+MINE = dict(   # 自分のゲームデータ（非公開）
+    owned=own, kengenDates=got,
+    growth={k: named('ranbu lv exp isKiwame shugyouLv kiwameEquivLv stats', v) for k, v in gr.items()},
+    tags=tg, doneKaisou=rc, kiwameDates=kgot, tokuStage=cfm,
+    resourceMemo=[dict(date=x[0], items=x[1:]) for x in res],
+    shuuninDate=start_date,
+    presets=[dict(name=p['name'], team=[unit_out(u) for u in p['team']]) for p in presets])
 dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':'), default=str).replace('</', '<\\/')
 
 # ---------------- HTML のデータ部分だけ差し替え ----------------
