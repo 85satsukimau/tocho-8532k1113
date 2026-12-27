@@ -193,6 +193,17 @@ if '戦場マップ' in wb.sheetnames:
                 norm(ws_m.cell(r, 7).value) or '', norm(ws_m.cell(r, 8).value) or ''
             ])
 
+# 遷移先の書き忘れ・誤記を警告する（終点は END）
+node_ids = {(x[0], x[1]) for x in b_maps}
+for x in b_maps:
+    where, nxt = f'  [マップ] {x[0]} {x[1]}', str(x[5]).strip()
+    if not nxt: print(where + ': 遷移先が空欄（終点なら END）'); continue
+    if nxt == 'END': continue
+    for tok in nxt.split(','):
+        to, sep, w = tok.partition(':')
+        if (x[0], to.strip()) not in node_ids: print(where + f': 行き先「{to.strip()}」がありません')
+        if sep and not w.strip().replace('.', '', 1).isdigit(): print(where + f': 確率「{w}」が数値ではありません')
+
 b_enm = []
 if '敵部隊編成' in wb.sheetnames:
     ws_e = wb['敵部隊編成']
