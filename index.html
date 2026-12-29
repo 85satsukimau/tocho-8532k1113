@@ -1273,45 +1273,14 @@
       mask-image: none
     }
 
-    .ttl::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      background: repeating-radial-gradient(circle at 50% 100%, transparent 0 5px, var(--line) 5px 6px) 0 0/30px 15px, repeating-radial-gradient(circle at 50% 100%, transparent 0 5px, var(--line) 5px 6px) 15px 7px/30px 15px;
-      -webkit-mask-image: linear-gradient(90deg, #000 0, transparent 85%);
-      mask-image: linear-gradient(90deg, #000 0, transparent 85%)
-    }
-
-    .ttl small {
-      color: var(--sub);
-      font-size: 11px
-    }
-
-    #dock button {
-      -webkit-tap-highlight-color: transparent
-    }
-
-    #dock button:focus:not(:focus-visible) {
-      outline: none
-    }
-
+    .ttl::after {content: ""; position: absolute; inset: 0; z-index: -1; background: repeating-radial-gradient(circle at 50% 100%, transparent 0 5px, var(--line) 5px 6px) 0 0/30px 15px, repeating-radial-gradient(circle at 50% 100%, transparent 0 5px, var(--line) 5px 6px) 15px 7px/30px 15px; -webkit-mask-image: linear-gradient(90deg, #000 0, transparent 85%); mask-image: linear-gradient(90deg, #000 0, transparent 85%)}
+    .ttl small {color: var(--sub); font-size: 11px}
+    #dock button {-webkit-tap-highlight-color: transparent}
+    #dock button:focus:not(:focus-visible) {outline: none}
     @media (min-width: 760px) {
-      #dock {
-        width: min(94%, 560px)
-      }
-
-      #dock button {
-        flex-direction: row;
-        justify-content: center;
-        gap: 4px;
-        padding: 7px 0
-      }
-
-      #dock svg {
-        width: 17px;
-        height: 17px
-      }
+      #dock {width: min(94%, 560px)}
+      #dock button {flex-direction: row; justify-content: center; gap: 4px; padding: 7px 0}
+      #dock svg { width: 17px; height: 17px}
     }
       .tc-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px }
     .tc-bar .btn { border-radius: 999px; padding: 6px 14px; white-space: nowrap }
@@ -1333,7 +1302,7 @@
       <span id="pt"></span>
       <small id="ps"></small>
     </div>
-    <small id="pv_ver">v1.1.80</small>
+    <small id="pv_ver">v1.1.81</small>
   </header>
 
   <main>
@@ -1908,48 +1877,37 @@
       autoPlanExpd();
     }
     function autoPlanExpd() {
-      const minValues = Math.max(1, (+expdState.activeHours || 24) * 60), maxPerDay = Math.max(1, Math.floor(+expdState.maxPerDay || 3));
+      const minutes = Math.max(1, (+expdState.activeHours || 24) * 60), maxPerDay = Math.max(1, Math.floor(+expdState.maxPerDay || 3));
       const greatRate = Math.min(1, Math.max(0, +expdState.greatRate || 0));
-      const needs = [0, 1, 2, 3, 4, 5, 6].map(resIdx => Math.max(0, (+expdState.goal.at(resIdx) || 0) - (+expdState.owned.at(resIdx) || 0)));
-      if (!needs.some(value => value > 0)) return;
-      const mRates = EXPD_MAPS.map(expd => {
-        const theo = minValues / expd.minutes, count = theo > maxPerDay ? maxPerDay : Math.floor(theo);
-        const gains = [0, 1, 2, 3, 4, 5, 6].map(resIdx => {
-          const norm = resIdx < 4 ? expd.normal[resIdx] : 0, greatGain = expd.great[resIdx];
-          return (greatGain * greatRate + norm * (1 - greatRate)) * count;
-        });
-        return { code: expd.code, gains };
+      const needs = [0, 1, 2, 3, 4, 5, 6].map(resIdx => Math.max(0, (+expdState.goal[resIdx] || 0) - (+expdState.owned[resIdx] || 0)));
+      const targets = [0, 1, 2, 3, 4, 5, 6].filter(resIdx => needs[resIdx] > 0);
+      if (!targets.length) return;
+      const plans = EXPD_MAPS.map(expd => {
+        const count = Math.min(maxPerDay, Math.floor(minutes / expd.minutes));
+        return { code: expd.code, gains: needs.map((_, resIdx) => (expd.great[resIdx] * greatRate + (resIdx < 4 ? expd.normal[resIdx] : 0) * (1 - greatRate)) * count) };
       });
-      const evalTeam = team => {
-        let maxDays = 0;
-        for (let resIdx = 0; resIdx < 7; resIdx++) {
-          const need = needs.at(resIdx);
-          if (need <= 0) continue;
-          const dayGain = team.reduce((total, plan) => total + plan.gains.at(resIdx), 0) + (+expdState.daily.at(resIdx) || 0);
-          const monthlyGain = +expdState.monthly.at(resIdx) || 0, eventGain = +expdState.eventGain.at(resIdx) || 0;
-          if (dayGain <= 0 && monthlyGain <= 0 && eventGain <= 0) return 999999;
-          let found = 999999;
-          for (let day = 1; day <= 3650; day++) { if (day * dayGain + Math.floor(day / 30) * monthlyGain + eventGain >= need) { found = day; break } }
-          if (found > maxDays) maxDays = found;
-        }
-        return maxDays;
+      // その資源が目標に届くまでの日数
+      const daysFor = (resIdx, dayGain) => {
+        const reached = day => day * dayGain + Math.floor(day / 30) * (+expdState.monthly[resIdx] || 0) + (+expdState.eventGain[resIdx] || 0) >= needs[resIdx];
+        if (!reached(3650)) return 999999;
+        let low = 1, high = 3650;
+        while (low < high) { const mid = (low + high) >> 1; reached(mid) ? high = mid : low = mid + 1 }
+        return low;
       };
-      const chosen = [];
-      for (let step = 0; step < 4; step++) {
-        let best = null, bestScore = Infinity;
-        for (const candidate of mRates) {
-          if (chosen.some(plan => plan.code === candidate.code)) continue;
-          const trial = chosen.concat(candidate);
-          const days = evalTeam(trial);
-          const gainScore = trial.reduce((total, plan) => total + [0, 1, 2, 3, 4, 5, 6].reduce((subTotal, resIdx) => subTotal + (needs.at(resIdx) > 0 ? plan.gains.at(resIdx) / needs.at(resIdx) : plan.gains.at(resIdx) * 1e-7), 0), 0);
-          const score = days * 1000 - gainScore;
-          if (score < bestScore) { bestScore = score; best = candidate }
+      // 比べる順：①全部そろう日が早い ②各資源の日数の合計が小さい ③不足分に対する1日の獲得が多い
+      let best = null;
+      const consider = team => {
+        let maxDays = 0, sumDays = 0, gainScore = 0;
+        for (const resIdx of targets) {
+          const dayGain = team.reduce((total, plan) => total + plan.gains[resIdx], 0) + (+expdState.daily[resIdx] || 0);
+          const days = daysFor(resIdx, dayGain);
+          maxDays = Math.max(maxDays, days); sumDays += days; gainScore += Math.min(dayGain, needs[resIdx]) / needs[resIdx];
         }
-        if (best) chosen.push(best);
-      }
-      chosen.sort((left, right) => left.code.localeCompare(right.code));
-      while (chosen.length < 4) chosen.push({ code: '' });
-      expdState.autoTeam = chosen.map(plan => plan.code);
+        if (!best || maxDays < best.maxDays || (maxDays === best.maxDays && (sumDays < best.sumDays || (sumDays === best.sumDays && gainScore > best.gainScore)))) best = { team, maxDays, sumDays, gainScore };
+      };
+      const size = plans.length;
+      for (let a = 0; a < size - 3; a++) for (let b = a + 1; b < size - 2; b++) for (let c = b + 1; c < size - 1; c++) for (let d = c + 1; d < size; d++) consider([plans[a], plans[b], plans[c], plans[d]]);
+      expdState.autoTeam = best.team.map(plan => plan.code);
     }
     function calcSimuExpd() {
       const minValues = Math.max(1, (+expdState.activeHours || 24) * 60), maxPerDay = Math.max(1, Math.floor(+expdState.maxPerDay || 3));
@@ -2146,7 +2104,7 @@
     }
     const btlTousouLabel = equipName => equipName ? String(equipName).replace(/兵.*$/, '') : '';
     const btlTousouColor = equipName => !equipName ? '' : (String(equipName).includes('特上') ? '#fff5d4' : (String(equipName).includes('上') ? '#d9e0eb' : (String(equipName).includes('並') ? '#d0edd4' : '')));
-    // 正本はExcel「部隊編成」シート。未反映の変更だけを端末に保持する
+    // Excel「部隊編成」シートの未反映の変更だけを端末に保持する
     const PRESET_STORAGE_KEY = 'touken_presets';
     const copyPreset = preset => ({ name: preset.name || '', team: (preset.team || []).map(member => ({ ...member, tousouList: [...(member.tousouList || ['', '', ''])] })) });
     const presetSignature = preset => preset ? JSON.stringify(Array.from({ length: 6 }, (_, slotIdx) => { const member = preset.team[slotIdx] || {}; return [member.swordName || '', member.swordName ? member.kiryoku || '' : '', member.swordName ? [0, 1, 2].map(equipIdx => (member.tousouList || [])[equipIdx] || '') : [], member.swordName ? member.horse || '' : '', member.swordName ? member.treasure || '' : '', !!(member.swordName && member.isHissatsu)] })) : '';
