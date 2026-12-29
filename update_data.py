@@ -405,7 +405,8 @@ html = open(HTML, encoding='utf8').read()
 def swap(h, ident, obj):
     pat = re.compile(r'(<script\s+type="application/json"\s+id="%s"\s*>)(.*?)(</script>)' % ident, re.S)
     if not pat.search(h): sys.exit(f'HTML に id="{ident}" のデータ部分が見つかりません。')
-    return pat.sub(lambda m: m.group(1) + dump(obj) + m.group(3), h, count=1)
+    tag = '<script type="application/json" id="%s">' % ident   # 元のタグに改行があっても1行に戻す
+    return pat.sub(lambda m: tag + dump(obj) + m.group(3), h, count=1)
 new_html = swap(swap(html, 'm', MASTER), 'u', MINE)   # 差し込みに失敗したら、ここで終わる（元の HTML はそのまま）
 shutil.copyfile(HTML, HTML + '.bak')
 open(HTML, 'w', encoding='utf8').write(new_html)
