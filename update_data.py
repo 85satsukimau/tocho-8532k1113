@@ -134,18 +134,27 @@ for r in range(3, h.max_row + 1):
 ### ---------------- 戦場・必要経験値（シミュレーター用） ----------------
 b_ws = wb['戦場']
 btl = []
-sp_map = {'過去':0.6, '異去':0.9, '大阪城':0.6, '拡充':1.0, '秘宝の里':0.8, '江戸城':1.0, '戦術強化訓練':1/3}
+exp_ws = wb['経験値・周回計算']
+head = next((r for r in range(1, exp_ws.max_row + 1) if norm(exp_ws[f'S{r}'].value) == '所要時間'), None)
+if head is None: sys.exit('「経験値・周回計算」のS列に「所要時間」の表が見つかりません。')
+sp_map = {}
+r = head + 1
+while norm(exp_ws[f'S{r}'].value):
+    sp_map[norm(exp_ws[f'S{r}'].value)] = float(exp_ws[f'T{r}'].value)
+    r += 1
+era = ''
+no_time = set()
 for r in range(3, b_ws.max_row + 1):
+    era = norm(b_ws.cell(r, 1).value) or era
     code = norm(b_ws.cell(r, 4).value)
     if not code: continue
-    era = norm(b_ws.cell(r, 1).value) or ''
     area = norm(b_ws.cell(r, 2).value) or ''
     name = norm(b_ws.cell(r, 3).value) or ''
     m_exp = float(b_ws.cell(r, 14).value or 0)
     b_exp = float(b_ws.cell(r, 15).value or 0)
     masu = float(b_ws.cell(r, 43).value or 0)
-    sp_v = b_ws.cell(r, 44).value
-    sp = float(sp_v) if isinstance(sp_v, (int, float)) else sp_map.get(era, 1.0)
+    if era not in sp_map: no_time.add(era)
+    sp = sp_map.get(era, 1.0)
     res = [round(float(b_ws.cell(r, c).value or 0) * float(b_ws.cell(r, c+1).value or 0), 4) for c in (16, 18, 20, 22, 24)]
     koban = round(float(b_ws.cell(r, 26).value or 0)*float(b_ws.cell(r, 27).value or 0) + float(b_ws.cell(r, 28).value or 0)*float(b_ws.cell(r, 29).value or 0), 4)
     res.append(koban)
@@ -154,6 +163,8 @@ for r in range(3, b_ws.max_row + 1):
     drops = [norm(b_ws.cell(r, c).value) or '' for c in (55, 57, 59, 56, 58, 60)]
     kebi = 1 if b_ws.cell(r, 61).value is True else 0
     btl.append([era, area, name, code, m_exp, b_exp, round(masu * sp, 4), res, frag, info, drops, kebi, masu])
+
+if no_time: print('  所要時間の表に無い時代（1マス1分で計算）: ' + '、'.join(sorted(no_time)))
 
 e_ws = wb['必要経験値']
 exp_tbl = {}
