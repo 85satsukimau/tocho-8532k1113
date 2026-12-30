@@ -1094,13 +1094,7 @@
       color: #c0392b
     }
 
-    .btl-split {
-      display: block
-    }
 
-    .btl-side-tabs {
-      display: block
-    }
 
     main:has(.btl-split.wide) {
       max-width: 1120px
@@ -1307,7 +1301,7 @@
       <span id="pt"></span>
       
     </div>
-    <small id="pv_ver">v1.1.87</small>
+    <small id="pv_ver">v1.1.88</small>
   </header>
 
   <main>
@@ -1373,10 +1367,10 @@
       return Object.assign({}, sword, { isOwned: isOwned, kengenDate: MINE.kengenDates[sword.name] || '', growth: growth, hasKiwame: hasKiwame, isKiwame: isKiwameNow, tokuStage: MINE.tokuStage[sword.name] || '', kiwameDate: MINE.kiwameDates[sword.name] || '', canShugyou: isOwned && !isKiwameNow && hasKiwame, noKiwame: isOwned && !hasKiwame, tags: MINE.tags[sword.name] || [] })
     });
     const SCHEDULE_LIST = MASTER.schedules.map(raw => ({ lane: raw.lane, start: raw.start, end: raw.end, category: raw.category, title: raw.title, detail: raw.detail || '' }));
-    SWORDS.forEach(dateStr => { if (dateStr.jissouDate) SCHEDULE_LIST.push({ lane: 5, start: dateStr.jissouDate, end: null, category: '', title: dateStr.name + ' 実装' }); if (dateStr.kiwame && dateStr.kiwame.jissouDate) SCHEDULE_LIST.push({ lane: 5, start: dateStr.kiwame.jissouDate, end: null, category: '', title: dateStr.name + '・極 実装' }); if (dateStr.kengenDate) SCHEDULE_LIST.push({ lane: 6, start: dateStr.kengenDate, end: null, category: '', title: dateStr.name + ' 顕現' }); if (dateStr.kiwameDate) { for (let catIdx = 3; catIdx >= 1; catIdx--) { const date = parseDate(dateStr.kiwameDate); date.setDate(date.getDate() - catIdx); SCHEDULE_LIST.push({ lane: 6, start: toDateStr(date), end: null, category: '', title: dateStr.name + ' 修行中（あと' + catIdx + '日）', shugyouDay: 4 - catIdx }) } SCHEDULE_LIST.push({ lane: 6, start: dateStr.kiwameDate, end: null, category: '', title: dateStr.name + ' 修行帰還' }) } });
+    SWORDS.forEach(sword => { if (sword.jissouDate) SCHEDULE_LIST.push({ lane: 5, start: sword.jissouDate, end: null, category: '', title: sword.name + ' 実装' }); if (sword.kiwame && sword.kiwame.jissouDate) SCHEDULE_LIST.push({ lane: 5, start: sword.kiwame.jissouDate, end: null, category: '', title: sword.name + '・極 実装' }); if (sword.kengenDate) SCHEDULE_LIST.push({ lane: 6, start: sword.kengenDate, end: null, category: '', title: sword.name + ' 顕現' }); if (sword.kiwameDate) { for (let daysBefore = 3; daysBefore >= 1; daysBefore--) { const date = parseDate(sword.kiwameDate); date.setDate(date.getDate() - daysBefore); SCHEDULE_LIST.push({ lane: 6, start: toDateStr(date), end: null, category: '', title: sword.name + ' 修行中（あと' + daysBefore + '日）', shugyouDay: 4 - daysBefore }) } SCHEDULE_LIST.push({ lane: 6, start: sword.kiwameDate, end: null, category: '', title: sword.name + ' 修行帰還' }) } });
     if (MINE.shuuninDate) SCHEDULE_LIST.push({ lane: 6, start: MINE.shuuninDate, end: null, category: '', title: '審神者就任' });
     SCHEDULE_LIST.forEach((schedule, idx) => schedule.id = idx);
-    const SCHEDULE_BY_DATE = {}; SCHEDULE_LIST.forEach(schedule => { if (!schedule.start) return; const endDate = schedule.end && schedule.end >= schedule.start ? schedule.end : schedule.start, dayCount = Math.min(diffDays(schedule.start, endDate), 400), date = parseDate(schedule.start); for (let catIdx = 0; catIdx <= dayCount; catIdx++) { const dateKey = toDateStr(date); (SCHEDULE_BY_DATE[dateKey] = SCHEDULE_BY_DATE[dateKey] || []).push(schedule); date.setDate(date.getDate() + 1) } });
+    const SCHEDULE_BY_DATE = {}; SCHEDULE_LIST.forEach(schedule => { if (!schedule.start) return; const endDate = schedule.end && schedule.end >= schedule.start ? schedule.end : schedule.start, dayCount = Math.min(diffDays(schedule.start, endDate), 400), date = parseDate(schedule.start); for (let dayOffset = 0; dayOffset <= dayCount; dayOffset++) { const dateKey = toDateStr(date); (SCHEDULE_BY_DATE[dateKey] = SCHEDULE_BY_DATE[dateKey] || []).push(schedule); date.setDate(date.getDate() + 1) } });
     const KENGEN_BY_MD = {}; SWORDS.filter(sword => sword.isOwned && sword.kengenDate).forEach(sword => { const dateKey = sword.kengenDate.slice(5); (KENGEN_BY_MD[dateKey] = KENGEN_BY_MD[dateKey] || []).push(sword) });
     const getAnnivOn = dateKey => { const list = (KENGEN_BY_MD[dateKey.slice(5)] || []).filter(sword => +dateKey.slice(0, 4) > +sword.kengenDate.slice(0, 4)).map(sword => ({ id: 'ann_' + sword.name, lane: 6, start: dateKey, end: null, category: '', title: sword.name + ' 顕現' + (+dateKey.slice(0, 4) - +sword.kengenDate.slice(0, 4)) + '周年' })); if (MINE.shuuninDate && dateKey.slice(5) === MINE.shuuninDate.slice(5) && +dateKey.slice(0, 4) > +MINE.shuuninDate.slice(0, 4)) list.unshift({ id: 'ann_start', lane: 6, start: dateKey, end: null, category: '', title: '就任' + (+dateKey.slice(0, 4) - +MINE.shuuninDate.slice(0, 4)) + '周年' }); return list };
     const scheduleLabel = schedule => schedule.category ? schedule.category + '：' + schedule.title : schedule.title;
@@ -1414,7 +1408,7 @@
     /* 刀帳 */
     const touchouState = { query: '', toushu: [], touha: [], chips: [], sortKey: 'no', statBasis: 'cur', isAsc: true }, nameToHue = text => { let hue = 0; for (const char of text || '') hue = (hue * 31 + char.charCodeAt(0)) % 360; return hue };
     const STAT_BASIS_LIST = [{ value: 'cur', label: '現在値' }, { value: 'ini', label: '初期値' }].concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(level => ({ value: 'r' + level, label: '乱舞' + level + '最大' })));
-    const SORT_LIST = [{ value: 'no', label: '刀帳番号順' }, { value: 'name', label: '名前順' }, { value: 'rare', label: 'レア度順' }, { value: 'impl', label: '実装日順' }, { value: 'got', label: '顕現日順' }, { value: 'lv', label: 'レベル順' }, { value: 'ranbu', label: '乱舞レベル順' }, { value: 'exp', label: '経験値順' }].concat(STAT_NAMES.slice(0, 8).map((level, statIdx) => ({ value: 'st' + statIdx, label: level + '順' })));
+    const SORT_LIST = [{ value: 'no', label: '刀帳順' }, { value: 'name', label: '名前順' }, { value: 'rare', label: 'レア度順' }, { value: 'impl', label: '実装日順' }, { value: 'got', label: '顕現日順' }, { value: 'lv', label: 'レベル順' }, { value: 'ranbu', label: '乱舞レベル順' }, { value: 'exp', label: '経験値順' }].concat(STAT_NAMES.slice(0, 8).map((level, statIdx) => ({ value: 'st' + statIdx, label: level + '順' })));
     function getRanbuJoushou(ranbuLv) {
       return [0, 1, 2, 3, 4, 5, 6, 7].map(statIdx => Object.entries(MASTER.ranbuJoushou || {}).reduce((total, [level, values]) => +level <= ranbuLv ? total + (+values[statIdx] || 0) : total, 0));
     }
@@ -1437,9 +1431,23 @@
     const FILTER_CHIPS = [{ value: 'own', label: '所持', filter: sword => sword.isOwned }, { value: 'no', label: '未所持', filter: sword => !sword.isOwned }, { value: 'sh', label: '極', filter: sword => sword.isKiwame }, { value: 'wait', label: '修行可能', filter: sword => sword.canShugyou }, { value: 'nokx', label: '極未実装', filter: sword => sword.noKiwame }, { value: 'lt', label: '軽装', filter: sword => sword.tags.includes('軽装') }, { value: 'iw', label: '祝装', filter: sword => sword.tags.includes('祝装') }, { value: 'kj', label: '近侍曲', filter: sword => sword.tags.includes('近侍曲') }], FILTER_EXCLUSIVE = { own: 'no', no: 'own' };
     const makeLvRanbuHtml = sword => { const parts = []; if (sword.tokuStage && !sword.isKiwame) parts.push(sword.tokuStage); if (sword.growth && sword.growth.lv) parts.push('Lv' + sword.growth.lv); const ranbuHtml = sword.growth && sword.growth.ranbu ? '<i>乱舞' + sword.growth.ranbu + '</i>' : ''; return parts.length || ranbuHtml ? '<span class="lv">' + parts.join(' ') + ranbuHtml + '</span>' : '' };
     const pulldownHtml = (id, selected, label, items) => { const isSelected = value => Array.isArray(selected) ? (value === '' ? !selected.length : selected.includes(value)) : value === selected; return '<div class="dd" id="' + id + '"><button type="button" class="dd-b"><span>' + escapeHtml(label) + '</span><i>▾</i></button><div class="dd-m">' + items.map(([value, label]) => '<div data-v="' + escapeHtml(value) + '"' + (isSelected(value) ? ' class="on"' : '') + '>' + escapeHtml(label) + '</div>').join('') + '</div></div>' };
+    // プルダウンを開閉する（他の開いているものは閉じる）
+    function togglePulldown(pulldown, evt) {
+      evt.stopPropagation();
+      const isOpen = pulldown.classList.contains('on');
+      document.querySelectorAll('.dd.on').forEach(elem => elem.classList.remove('on'));
+      if (!isOpen) pulldown.classList.add('on');
+    }
+    // 選んだ値を onPick に渡してから描き直す
+    function bindPickPulldown(id, onPick, redraw) {
+      const pulldown = getEl('#' + id);
+      if (!pulldown) return;
+      pulldown.querySelector('.dd-b').onclick = evt => togglePulldown(pulldown, evt);
+      pulldown.querySelector('.dd-m').onclick = evt => { const item = evt.target.closest('[data-v]'); if (item) { onPick(item.dataset.v); redraw() } };
+    }
     function bindPulldown(id, prop, formatLabel) {
       const pulldown = getEl('#' + id), isMultiple = Array.isArray(touchouState[prop]);
-      pulldown.querySelector('.dd-b').onclick = evt => { evt.stopPropagation(); const isOpen = pulldown.classList.contains('on'); document.querySelectorAll('.dd.on').forEach(elem => elem.classList.remove('on')); if (!isOpen) pulldown.classList.add('on') };
+      pulldown.querySelector('.dd-b').onclick = evt => { togglePulldown(pulldown, evt) };
       pulldown.querySelector('.dd-m').onclick = evt => { if (isMultiple) evt.stopPropagation(); const item = evt.target.closest('[data-v]'); if (!item) return; const value = item.dataset.v; if (isMultiple) { if (!value) touchouState[prop] = []; else { const pos = touchouState[prop].indexOf(value); pos < 0 ? touchouState[prop].push(value) : touchouState[prop].splice(pos, 1) } } else { touchouState[prop] = value; if (prop === 'sortKey') { const idx = SORT_LIST.findIndex(option => option.value === touchouState.sortKey), lvSortIdx = SORT_LIST.findIndex(option => option.value === 'lv'); touchouState.isAsc = idx < lvSortIdx; if (getEl('#o')) getEl('#o').textContent = touchouState.isAsc ? '↑昇順' : '↓降順' } } const current = touchouState[prop]; pulldown.querySelector('.dd-b span').textContent = formatLabel(current); pulldown.querySelectorAll('.dd-m div').forEach(elem => { const optionValue = elem.dataset.v; elem.classList.toggle('on', isMultiple ? (optionValue === '' ? !current.length : current.includes(optionValue)) : optionValue === current) }); if (!isMultiple) pulldown.classList.remove('on'); renderTouchouList() };
     }
     function initTouchou() {
@@ -1598,7 +1606,7 @@
       const undated = calendarState.year === NOW.getFullYear() && calendarState.month === NOW.getMonth() ? SCHEDULE_LIST.filter(schedule => isLaneShown(schedule) && schedule.lane < 5 && !schedule.start) : new Array();
       const undatedHtml = undated.length ? '<h2>開催予定（日程未定）</h2><div class="card">' + undated.map(schedule => scheduleHtml(schedule)).join('') + '</div>' : '';
       const detailHtml = (calendarState.selected ? '<h2>' + formatMd(calendarState.selected) + '（' + WEEKDAYS.at(parseDate(calendarState.selected).getDay()) + '）</h2><div class="card">' + (dayList.map(calScheduleCardHtml).join('') || '<div class="sub">予定なし</div>') + '</div>' : (hlSchedule ? '<h2>選択中の予定</h2><div class="card">' + calScheduleCardHtml(hlSchedule) + '</div>' : '')) + undatedHtml;
-      const legendHtml = LANE_NAMES.map((laneName, dayIdx) => '<button class="' + (calendarState.lanes.includes(dayIdx) ? 'on' : '') + '" data-cat="' + dayIdx + '" style="--c:' + LANE_COLORS.at(dayIdx) + '"><i></i>' + laneName + '</button>').join('');
+      const legendHtml = LANE_NAMES.map((laneName, laneIdx) => '<button class="' + (calendarState.lanes.includes(laneIdx) ? 'on' : '') + '" data-cat="' + laneIdx + '" style="--c:' + LANE_COLORS.at(laneIdx) + '"><i></i>' + laneName + '</button>').join('');
       getEl('#t2').innerHTML = '<div class="row" style="align-items:center"><button class="btn" id="pv">◀</button><button class="btn ym" id="ym">' + calendarState.year + '年 ' + (calendarState.month + 1) + '月<small>▾</small></button><button class="btn" id="nx">▶</button><button class="btn" id="td">今日</button></div><div class="card' + (calendarState.highlightId != null ? ' dim' : '') + '" id="calb" style="padding:10px 6px"><div id="calg"><div class="wd">' + [...'日月火水木金土'].map(weekday => '<div>' + weekday + '</div>').join('') + '</div>' + weeksHtml + '</div></div><div class="lg">' + legendHtml + '</div><div id="evl">' + detailHtml + '</div>';
       getEl('#pv').onclick = () => slideMonth(-1); getEl('#nx').onclick = () => slideMonth(1);
       getEl('#ym').onclick = openYearMonthPicker;
@@ -1825,7 +1833,7 @@
       }
       panel.innerHTML = topCard + tabs + body;
       const redraw = () => renderSimuExp(panel);
-      const bindSimuPulldown = (id, onPick) => { const pulldown = getEl('#' + id); if (!pulldown) return; pulldown.querySelector('.dd-b').onclick = evt => { evt.stopPropagation(); const isOpen = pulldown.classList.contains('on'); document.querySelectorAll('.dd.on').forEach(elem => elem.classList.remove('on')); if (!isOpen) pulldown.classList.add('on') }; pulldown.querySelector('.dd-m').onclick = evt => { const item = evt.target.closest('[data-v]'); if (item) { onPick(item.dataset.v); redraw() } } };
+      const bindSimuPulldown = (id, onPick) => bindPickPulldown(id, onPick, redraw);
       bindSimuPulldown('ex_btl', value => { expState.mapCode = btlState.map = value; btlState.route74 = 'auto' });
       getEl('#ex_how').ontoggle = evt => { expState.isHowOpen = evt.target.open };
       getEl('#ex_lap').onchange = evt => { expState.laps = Math.max(1, +evt.target.value || 1); redraw() };
@@ -1964,11 +1972,11 @@
           const need = (+expdState.goal.at(resIdx) || 0) - (+expdState.owned.at(resIdx) || 0);
           if (need <= 0) continue;
           hasTgt = true;
-          const dayGain = perDay.at(resIdx), mapData = +expdState.monthly.at(resIdx) || 0, eventGain = +expdState.eventGain.at(resIdx) || 0;
+          const dayGain = perDay.at(resIdx), monthlyGain = +expdState.monthly.at(resIdx) || 0, eventGain = +expdState.eventGain.at(resIdx) || 0;
           if (dayGain <= 0 && mapData <= 0 && eventGain <= 0) return null;
           let found = null;
           for (let day = 1; day <= 3650; day++) {
-            if (day * dayGain + Math.floor(day / 30) * mapData + eventGain >= need) { found = day; break }
+            if (day * dayGain + Math.floor(day / 30) * monthlyGain + eventGain >= need) { found = day; break }
           }
           if (found == null) return null;
           if (found > maxDays) maxDays = found;
@@ -1981,7 +1989,7 @@
       initExpdOwned();
       const calc = calcSimuExpd(), formatNum = value => Math.round(value).toLocaleString();
       const formatArrival = dayCount => { if (dayCount == null) return '到達不可'; const item = new Date(); item.setDate(item.getDate() + dayCount); return dayCount + '日（' + formatYmd(toDateStr(item)) + '）' };
-      const formatMinutes = minutes => { const hours = Math.floor(minutes / 60), resource = minutes % 60; return hours ? (resource ? hours + '時間' + resource + '分' : hours + '時間') : resource + '分' };
+      const formatMinutes = minutes => { const hours = Math.floor(minutes / 60), restMin = minutes % 60; return hours ? (restMin ? hours + '時間' + restMin + '分' : hours + '時間') : restMin + '分' };
       const ddItems = [['', 'なし']].concat(EXPD_MAPS.map(expd => [expd.code, expd.code + ' ' + expd.name + '（' + formatMinutes(expd.minutes) + '）']));
       const expPulldownHtml = (group, idx, selected) => {
         const expd = EXPD_MAPS.find(item => item.code === selected);
@@ -2016,7 +2024,7 @@
       if (expdState.tab === 'tgt') {
         const rows = EXPD_RES_NAMES.map((resName, resIdx) => {
           const unit = resIdx < 5 ? 100000 : 100, stepLabel = resIdx < 5 ? '10万' : '100';
-          const cell = (barIdx, label) => '<div style="min-width:0"><div class="sub" style="margin-bottom:2px">' + label + '</div><input type="text" inputmode="numeric" data-' + barIdx + '="' + resIdx + '" value="' + addComma(expdState[barIdx].at(resIdx)) + '" style="padding:5px 8px;text-align:right;font-size:14px;width:100%"><div style="display:flex;gap:4px;margin-top:4px">' + stepBtn(barIdx, resIdx, -unit, '−' + stepLabel) + stepBtn(barIdx, resIdx, unit, '＋' + stepLabel) + '</div></div>';
+          const cell = (kind, label) => '<div style="min-width:0"><div class="sub" style="margin-bottom:2px">' + label + '</div><input type="text" inputmode="numeric" data-' + kind + '="' + resIdx + '" value="' + addComma(expdState[kind].at(resIdx)) + '" style="padding:5px 8px;text-align:right;font-size:14px;width:100%"><div style="display:flex;gap:4px;margin-top:4px">' + stepBtn(kind, resIdx, -unit, '−' + stepLabel) + stepBtn(kind, resIdx, unit, '＋' + stepLabel) + '</div></div>';
           return '<div style="padding:8px 0;' + (resIdx < 6 ? 'border-bottom:1px solid var(--line)' : '') + '">'
             + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px"><b style="font-size:13.5px">' + resName + '</b><span class="sub">現在：' + formatNum(expdState.owned.at(resIdx)) + '</span></div>'
             + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + cell('owned', '所持') + cell('goal', '目標') + '</div>'
@@ -2062,7 +2070,7 @@
       panel.innerHTML = topCard + tabs + body;
       const redraw = autoRun => { if (autoRun) autoPlanExpd(); renderSimuExpd(panel) };
       panel.querySelectorAll('[data-ed]').forEach(pulldown => {
-        pulldown.querySelector('.dd-b').onclick = evt => { evt.stopPropagation(); const isOpen = pulldown.classList.contains('on'); document.querySelectorAll('.dd.on').forEach(item => item.classList.remove('on')); if (!isOpen) pulldown.classList.add('on') };
+        pulldown.querySelector('.dd-b').onclick = evt => { togglePulldown(pulldown, evt) };
         pulldown.querySelector('.dd-m').onclick = evt => { const item = evt.target.closest('[data-v]'); if (!item) return; expdState[pulldown.dataset.ed][+pulldown.dataset.idx] = item.dataset.v; redraw(false) };
       });
       getEl('#ex_tabs').onclick = evt => { const button = evt.target.closest('[data-et]'); if (button) { expdState.tab = button.dataset.et; redraw(false) } };
@@ -2072,16 +2080,16 @@
       getEl('#ex_pr').onchange = evt => { expdState.greatRate = +evt.target.value || 0; redraw(true) };
       if (expdState.tab === 'tgt') {
         panel.querySelectorAll('[data-allres]').forEach(button => button.onclick = () => { const value = +button.dataset.allres;[0, 1, 2, 3].forEach(resIdx => expdState.goal[resIdx] = value); redraw(true) });
-        panel.querySelectorAll('[data-st]').forEach(button => button.onclick = () => { const barIdx = button.dataset.st, resIdx = +button.dataset.j, step = +button.dataset.dir; expdState[barIdx][resIdx] = Math.max(0, (+expdState[barIdx][resIdx] || 0) + step); redraw(true) });
+        panel.querySelectorAll('[data-st]').forEach(button => button.onclick = () => { const kind = button.dataset.st, resIdx = +button.dataset.j, step = +button.dataset.dir; expdState[kind][resIdx] = Math.max(0, (+expdState[kind][resIdx] || 0) + step); redraw(true) });
         getEl('#ex_rst').onclick = () => { resetExpdOwned(); redraw(true) };
-        ['owned', 'goal'].forEach(barIdx => panel.querySelectorAll('[data-' + barIdx + ']').forEach(input => input.onchange = evt => { expdState[barIdx][+evt.target.dataset[barIdx]] = Math.max(0, removeComma(evt.target.value)); redraw(true) }));
+        ['owned', 'goal'].forEach(kind => panel.querySelectorAll('[data-' + kind + ']').forEach(input => input.onchange = evt => { expdState[kind][+evt.target.dataset[kind]] = Math.max(0, removeComma(evt.target.value)); redraw(true) }));
       } else if (expdState.tab === 'sim') {
         getEl('#ex_dn').onchange = evt => { expdState.simuDays = +evt.target.value || 0; redraw(false) };
         getEl('#ex_rn').onchange = evt => { expdState.simuRuns = +evt.target.value || 0; redraw(false) };
       } else {
         getEl('#ex_evlist').onclick = evt => { const button = evt.target.closest('[data-evi]'); if (!button) return; const idx = +button.dataset.evi, pos = expdState.selectedEvents.indexOf(idx); pos < 0 ? expdState.selectedEvents.push(idx) : expdState.selectedEvents.splice(pos, 1); sumEventRewards(); redraw(true) };
         getEl('#ex_ev0').onclick = () => { expdState.selectedEvents = []; expdState.eventGain = [0, 0, 0, 0, 0, 0, 0]; redraw(true) };
-        [['ev', 'eventGain'], ['dy', 'daily'], ['mo', 'monthly']].forEach(([barIdx, key]) => panel.querySelectorAll('[data-' + barIdx + ']').forEach(input => input.onchange = evt => { expdState[key][+evt.target.dataset[barIdx]] = Math.max(0, removeComma(evt.target.value)); redraw(true) }));
+        [['ev', 'eventGain'], ['dy', 'daily'], ['mo', 'monthly']].forEach(([kind, key]) => panel.querySelectorAll('[data-' + kind + ']').forEach(input => input.onchange = evt => { expdState[key][+evt.target.dataset[kind]] = Math.max(0, removeComma(evt.target.value)); redraw(true) }));
       }
     }
 
@@ -2380,7 +2388,7 @@
     const btlCanEquip = (sword, equipName) => { const equip = (MASTER.equips || []).find(item => item.name === equipName); return !equip || equip.group !== 'troop' || equip.toushuList.includes(sword.toushu) };
     const pickerState = { query: '', toushu: '', stageFilter: '', sortKey: 'lv' };
     function btlOpenSwordPicker(slot, done) {
-      const PICK_SORTS = [['lv', 'Lv順', sword => sword.growth?.lv ?? 0], ['ranbu', '乱舞順', sword => sword.growth?.ranbu ?? 0], ['spd', '機動順', sword => +(sword.growth?.stats?.[STAT.kidou] ?? 0)], ['scout', '偵察順', sword => +(sword.growth?.stats?.[STAT.teisatsu] ?? 0)], ['no', '番号順', sword => -sword.touchouNo]];
+      const PICK_SORTS = [['lv', 'Lv順', sword => sword.growth?.lv ?? 0], ['ranbu', '乱舞順', sword => sword.growth?.ranbu ?? 0], ['spd', '機動順', sword => +(sword.growth?.stats?.[STAT.kidou] ?? 0)], ['scout', '偵察順', sword => +(sword.growth?.stats?.[STAT.teisatsu] ?? 0)], ['no', '刀帳順', sword => -sword.touchouNo]];
       const ownedList = SWORDS.filter(sword => sword.isOwned), types = Object.keys(TOUSHU_SHORT).filter(toushuName => ownedList.some(sword => sword.toushu === toushuName));
       const chip = (attr, value, label, isOn) => '<button type="button" class="chip' + (isOn ? ' on' : '') + '" data-' + attr + '="' + value + '">' + label + '</button>';
       const bar = html => '<div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0 0 6px;padding:0">' + html + '</div>';
@@ -2698,7 +2706,7 @@
       if (rightTab === 'team') {
         body = teamHtml;
       } else if (rightTab === 'dmg') {
-        const uItems = units.map((unit, presetIdx) => [String(presetIdx), unitLabel(unit)]);
+        const uItems = units.map((unit, unitIdx) => [String(unitIdx), unitLabel(unit)]);
         let attacker = units.at(btlState.attackerIdx) || units.at(0);
         let defender = units.at(btlState.defenderIdx) || units.at(1) || units.at(0);
         const dmgEnv = (attacker && attacker.env) || (defender && defender.env) || env;
@@ -2770,7 +2778,7 @@
       const leftPane = panel.querySelector('.btl-left'); if (leftPane) leftPane.scrollTop = leftScrollPos;
       window.scrollTo(0, scrollPos);
       const redraw = () => renderSimBtl(panel);
-      const bindSimuPulldown = (id, onPick) => { const pulldown = getEl('#' + id); if (!pulldown) return; pulldown.querySelector('.dd-b').onclick = evt => { evt.stopPropagation(); const isOpen = pulldown.classList.contains('on'); document.querySelectorAll('.dd.on').forEach(elem => elem.classList.remove('on')); if (!isOpen) pulldown.classList.add('on') }; pulldown.querySelector('.dd-m').onclick = evt => { const item = evt.target.closest('[data-v]'); if (item) { onPick(item.dataset.v); redraw() } } };
+      const bindSimuPulldown = (id, onPick) => bindPickPulldown(id, onPick, redraw);
       bindSimuPulldown('bt_map', value => { btlState.map = value; btlState.route74 = 'auto'; btlState.attackerIdx = 0; btlState.defenderIdx = allies.length });
       panel.querySelectorAll('[data-r74]').forEach(button => button.onclick = () => { btlState.route74 = button.dataset.r74; btlState.attackerIdx = 0; btlState.defenderIdx = allies.length; redraw() });
       getEl('#bt_fm').onclick = () => { btlState.isJinkeiOpen = !btlState.isJinkeiOpen; redraw() };
