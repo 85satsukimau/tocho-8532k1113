@@ -79,9 +79,8 @@
       align-items: baseline;
       gap: 10px;
       padding: 13px 18px 10px;
-      background: repeating-radial-gradient(circle at 50% 100%, transparent 0 5px, var(--line) 5px 6px) 0 0/30px 15px, repeating-radial-gradient(circle at 50% 100%, transparent 0 5px, var(--line) 5px 6px) 15px 7px/30px 15px;
-      -webkit-mask-image: linear-gradient(90deg, #000 0, transparent 85%);
-      mask-image: linear-gradient(90deg, #000 0, transparent 85%)
+      position: relative;
+      isolation: isolate
     }
 
     .ttl::before {
@@ -96,6 +95,16 @@
       font-size: 21px;
       letter-spacing: .35em;
       color: var(--ink)
+    }
+
+    .ttl::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: repeating-radial-gradient(circle at 50% 100%, transparent 0 5px, var(--line) 5px 6px) 0 0/30px 15px, repeating-radial-gradient(circle at 50% 100%, transparent 0 5px, var(--line) 5px 6px) 15px 7px/30px 15px;
+      -webkit-mask-image: linear-gradient(90deg, #000 0, transparent 85%);
+      mask-image: linear-gradient(90deg, #000 0, transparent 85%)
     }
 
     #pv_ver {
@@ -285,33 +294,10 @@
       font-weight: 600
     }
 
-    .selbtn {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4px;
-      cursor: pointer;
-      text-align: left;
-      white-space: nowrap;
-      overflow: hidden
-    }
-
-    .selbtn span {
-      overflow: hidden;
-      text-overflow: ellipsis
-    }
-
-    .selbtn small {
-      color: var(--ac2);
-      font-size: 11px;
-      flex: none
-    }
-
     .chips {
       display: flex;
       gap: 6px;
       overflow-x: auto;
-      margin-bottom: 4px;
       padding: 10px 12px 16px;
       margin: -8px -10px 4px
     }
@@ -437,7 +423,6 @@
     }
 
     .ev {
-      border-left: 3px solid var(--navy);
       padding: 7px 11px;
       margin: 7px 0;
       background: #fff;
@@ -459,7 +444,8 @@
 
     .bars {
       display: grid;
-      grid-template-columns: repeat(14, 1fr)
+      grid-template-columns: repeat(14, 1fr);
+      gap: 2px 0
     }
 
     .wd {
@@ -548,14 +534,6 @@
 
     .nums .x {
       opacity: .35
-    }
-
-    .bars {
-      gap: 2px 0
-    }
-
-    .bars {
-      gap: 2px 0
     }
 
     .bar {
@@ -837,7 +815,8 @@
       font: inherit;
       font-size: 10.5px;
       letter-spacing: .06em;
-      white-space: nowrap
+      white-space: nowrap;
+      -webkit-tap-highlight-color: transparent
     }
 
     #dock svg {
@@ -1149,7 +1128,8 @@
     .btl-split.wide .btl-left {
       position: sticky;
       top: 72px;
-      max-height: calc(100vh - 150px);
+      max-height: calc(100vh - 140px);
+      scrollbar-width: none;
       overflow-y: auto;
       padding: 12px 18px 28px;
       margin: -12px -18px 0
@@ -1169,12 +1149,13 @@
       display: flex;
       gap: 4px;
       align-items: center;
-      margin-bottom: 3px
+      margin-bottom: 3px;
+      flex-wrap: wrap
     }
 
     .btl-u-eq {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 30px)) minmax(0, 53px) minmax(0, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 30px)) minmax(0, 1fr) minmax(0, 1fr);
       gap: 2px;
       flex: none;
     }
@@ -1184,10 +1165,6 @@
       font-size: 11px;
       border-radius: 7px;
       line-height: 1.25
-    }
-
-    .btl-unit .dd-b i {
-      font-size: 8.5px
     }
 
     .btl-unit .dd-m div {
@@ -1217,49 +1194,11 @@
       display: none
     }
 
-    .btl-u-top {
-      flex-wrap: wrap
-    }
-
-    .btl-split.wide .btl-left {
-      scrollbar-width: none
-    }
-
     .btl-split.wide .btl-left::-webkit-scrollbar {
       display: none
     }
 
-    .btl-u-eq {
-      grid-template-columns: repeat(3, minmax(0, 30px)) minmax(0, 1fr) minmax(0, 1fr)
-    }
-
-    .btl-split.wide .btl-left {
-      max-height: calc(100vh - 140px)
-    }
-
     .btl-split.wide .tabs { flex-wrap: wrap }
-
-    .ttl {
-      position: relative;
-      isolation: isolate;
-      background: none;
-      -webkit-mask-image: none;
-      mask-image: none
-    }
-
-    .ttl::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      background: repeating-radial-gradient(circle at 50% 100%, transparent 0 5px, var(--line) 5px 6px) 0 0/30px 15px, repeating-radial-gradient(circle at 50% 100%, transparent 0 5px, var(--line) 5px 6px) 15px 7px/30px 15px;
-      -webkit-mask-image: linear-gradient(90deg, #000 0, transparent 85%);
-      mask-image: linear-gradient(90deg, #000 0, transparent 85%)
-    }
-
-    #dock button {
-      -webkit-tap-highlight-color: transparent
-    }
 
     #dock button:focus:not(:focus-visible) {
       outline: none
@@ -1368,7 +1307,7 @@
       <span id="pt"></span>
       
     </div>
-    <small id="pv_ver">v1.1.85</small>
+    <small id="pv_ver">v1.1.86</small>
   </header>
 
   <main>
@@ -1756,7 +1695,7 @@
         needLaps = danshiExp > 0 ? needExp / danshiExp : 0;
         needMin = needLaps * lapMinutes;
       }
-      return { mapData: mapData, laps, lapMinutes: lapMinutes, totalHours: hrs, arujiSteps, danshiSteps, arujiPerHour: perHour(arujiExp), danshiPerHour: perHour(danshiExp), arujiExp: arujiExp, arujiTotal: arujiExp * laps, danshiExp: danshiExp, danshiTotal: danshiExp * laps, resources: resources, fragments: frags, sword: sword, tableKey: key, needExp, needLaps, needMinutes: needMin };
+      return { mapData: mapData, laps, lapMinutes: lapMinutes, arujiSteps, danshiSteps, arujiPerHour: perHour(arujiExp), danshiPerHour: perHour(danshiExp), arujiExp: arujiExp, arujiTotal: arujiExp * laps, danshiExp: danshiExp, danshiTotal: danshiExp * laps, resources: resources, fragments: frags, sword: sword, tableKey: key, needExp, needLaps, needMinutes: needMin };
     }
     function renderSimuExp(panel) {
       const calc = calcSimuExp();
@@ -1876,7 +1815,7 @@
           + '<div class="kv"><span>馬 / 刀種 / 刀装</span><span>' + escapeHtml([info.horse, info.toushu, info.tousou].filter(Boolean).join(' / ')) + '</span></div>'
           + '<div class="kv" style="border:0"><span>回想番号</span><span>' + escapeHtml(info.kaisouNo || 'なし') + '</span></div>'
           + '</div>'
-          + '<h2>ドロップ刀剣（緑枠は通常限定・ボス限定）</h2><div class="card" style="padding:10px 12px">'
+          + '<h2>ドロップ刀剣</h2><div class="card" style="padding:10px 12px">'
           + sectionHtml('通常・ボスマス共通', drops.common, false)
           + sectionHtml('通常マスのみ', drops.normalOnly, true)
           + sectionHtml('ボスマスのみ', drops.bossOnly, true)
@@ -2016,7 +1955,7 @@
           });
         });
         const dayWith = day.map((value, resIdx) => value + (+expdState.daily.at(resIdx) || 0));
-        return { perRun: once, perDay: day, perDayTotal: dayWith };
+        return { perRun: once, perDayTotal: dayWith };
       };
       const autoResult = runPlan(expdState.autoTeam), manualResult = runPlan(expdState.manualTeam);
       const calcDays = perDay => {
@@ -2166,11 +2105,10 @@
     };
     const BTL_ENEMY_MAPS = ['1～5面', '6-1', '6-2', '6-3', '6-4', '7-1', '7-2', '7-3', '7-4長距離', '7-4中距離', '7-4短距離', '8-1', '8-2', '8-3', '8-4', '異去', '検非違使', '演練', '大阪城', '拡充・普', '拡充・難', '拡充・超難', '秘宝・超難', '連隊戦・夏', '連隊戦・冬_昼', '連隊戦・冬_夜'];
     const btlState = {
-      init: false, tab: 'team', map: '5-4', route74: 'auto', enemyMap: '1～5面', kebiAfter7: false, myJinkei: '横隊', enemyJinkei: '方陣',
+      init: false, tab: 'team', map: '5-4', route74: 'auto', kebiAfter7: false, myJinkei: '横隊', enemyJinkei: '方陣',
       attackerIdx: 0, defenderIdx: 6, nitou: false, laps: 20, addSShouriKiryoku: true, activePreset: -1,
       team: Array.from({ length: 6 }, () => ({ swordName: '', lv: 60, ranbu: 1, kiryoku: '絶好調/好調(50~100)', tousouList: ['', '', ''], horse: '', treasure: '', isHissatsu: false }))
     };
-    const btlToEnemyMap = mapName => /^[1-5]-/.test(mapName) ? '1～5面' : (BTL_ENEMY_MAPS.find(item => item === mapName || mapName.startsWith(item)) || '1～5面');
     function btlInitTeam() {
       if (btlState.init) return;
       btlState.init = true;
@@ -2303,12 +2241,10 @@
       const isAfter7 = /^[78]-/.test(mapName) || (mapName === '検非違使' && btlState.kebiAfter7);
       const isKebiAfter7 = mapName === '検非違使' && btlState.kebiAfter7;
       const isMap78 = /^[78]-/.test(mapName);
-      const battles = Math.max(1, Math.round(+(mapData && mapData.masuCount) || 5));
       const lapDec = +(inf.kiryokuDown || 15) + (btlState.team.some(m => m.swordName && m.isKonpai) ? 1 : 0);
-      const battleKiryokuDown = lapDec > 6 ? lapDec / battles : lapDec;
       const jinkei = BTL_JINKEI[btlState.myJinkei] || BTL_JINKEI['横隊'];
       const hasAdvantage = btlState.enemyJinkei === jinkei.strongVs, hasDisadvantage = btlState.enemyJinkei === jinkei.weakVs;
-      return { map: mapName, mapData: mapData, place, time, weather, horse, indoor, isMorning: morn, isNight: night, isAfter7: isAfter7, isKebiAfter7: isKebiAfter7, isMap78: isMap78, battles, lapKiryokuDown: lapDec, battleKiryokuDown: battleKiryokuDown, jinkei: jinkei, hasAdvantage: hasAdvantage, hasDisadvantage: hasDisadvantage };
+      return { map: mapName, mapData: mapData, place, time, weather, horse, indoor, isMorning: morn, isNight: night, isAfter7: isAfter7, isKebiAfter7: isKebiAfter7, isMap78: isMap78, lapKiryokuDown: lapDec, jinkei: jinkei, hasAdvantage: hasAdvantage, hasDisadvantage: hasDisadvantage };
     }
     function btlCalcUnit(input, env, isEnemy) {
       let curStats = [];
@@ -2363,7 +2299,7 @@
         if (kind === '投石兵' && !env.indoor) return { kind: '石', order: 3, power: 8 };
         return null;
       }).filter(Boolean);
-      return { name, stage: stage, toushu: type, lv: level, ranbu: rnb, kiryokuBand: kiryoku, tousouList: tousouList, horse: horse, treasure: treasure, isHissatsu: shk, totalStats: total, equipAdd, tousouHp: troopHp, speed: speed, atk, def, damageTakenRate: damageTakenRate, range: scope, rangedAttacks: rangedAttacks, isEnemy, kengenDate: kengenDate, usesMaxStats: noCur };
+      return { name, stage: stage, toushu: type, lv: level, ranbu: rnb, tousouList: tousouList, horse: horse, treasure: treasure, isHissatsu: shk, totalStats: total, equipAdd, tousouHp: troopHp, speed: speed, atk, def, damageTakenRate: damageTakenRate, range: scope, rangedAttacks: rangedAttacks, isEnemy, kengenDate: kengenDate, usesMaxStats: noCur };
     }
     function btlCalcDamage(attackUnit, defendUnit, env) {
       if (!attackUnit || !defendUnit) return { min: 0, max: 0, hontaiMin: 0, hontaiMax: 0 };
@@ -2482,7 +2418,7 @@
       try {
         const base = run(list, originalJinkei);
         const add = (label, team, jinkeiName = originalJinkei) => { const trialResult = run(team, jinkeiName); if (trialResult.successCount > base.successCount || (trialResult.successCount === base.successCount && trialResult.lowestKiryoku > base.lowestKiryoku + 3)) out.push({ label, ...trialResult }) };
-        list.slice(1).forEach((member, slotIdx) => add('隊長を' + member.swordName + 'にする', [member, ...list.filter(other => other !== member)]));
+        list.slice(1).forEach(member => add('隊長を' + member.swordName + 'にする', [member, ...list.filter(other => other !== member)]));
         Object.keys(BTL_JINKEI).filter(jinkeiName => jinkeiName !== originalJinkei).forEach(jinkeiName => add('自陣形を' + jinkeiName + 'にする', list, jinkeiName));
         if (list.length > 1) list.forEach(member => add(member.swordName + 'を外して' + (list.length - 1) + '振りにする', list.filter(other => other !== member)));
         if (list.some(member => (member.startKiryoku ?? 90) < 100)) add('全員の開始気力を100にする', list.map(member => ({ ...member, startKiryoku: 100 })));
@@ -2609,25 +2545,6 @@
       }
       return visited;
     }
-    function btlBuildNodeEnemies(mapKey, node, totalHp, totalTrp, env) {
-      const candidates = (MASTER.enemyParties || []).filter(party => party.map === mapKey && party.masu === node);
-      if (!candidates.length) return [];
-      const pick = candidates[Math.floor(Math.random() * candidates.length)];
-      const names = (pick.enemyNames || []).filter(Boolean);
-      const count = Math.max(1, names.length);
-      const avgHp = Math.max(1, Math.round((pick.totalHp || totalHp || 180) / count));
-      const avgTrp = Math.max(0, Math.round((pick.totalTousou || totalTrp || 60) / count));
-      return names.map(raw => {
-        const baseType = raw.split('_')[0].replace(/\(.*\)/g, '');
-        const enemyType = baseType.startsWith('敵') ? baseType : '敵' + baseType;
-        const level = mapKey.startsWith('8-') ? 80 : (mapKey.startsWith('7-') ? 65 : 50);
-        const statList = [avgHp, 45, 40, 38, 30, 30, 30, 10, '単'];
-        const fakeInput = { name: raw, map: mapKey, stage: '初', type: enemyType, lv: level, equips: ['', '', ''], stats: statList };
-        const unit = btlCalcUnit(fakeInput, env, true);
-        unit.tousouHp = avgTrp;
-        return unit;
-      });
-    }
     const BTL_WIDE_PX = 760;
     const btlIsWide = () => window.innerWidth >= BTL_WIDE_PX;
     let btlWasWide = btlIsWide();
@@ -2643,10 +2560,7 @@
       btlInitTeam();
       btlDedupeHorses();
       const env = btlEnv();
-      const mapBaseName = env.map.replace(/（.*）|長距離|中距離|短距離/g, '');
-      const mapDistance = (env.map.match(/長距離|中距離|短距離/) || ['']).at(0);
-
-      const btlPulldownHtml = (id, selected, label, items) => '<div class="dd" id="' + id + '"><button type="button" class="dd-b" style="padding:4px 7px;font-size:12px"><span>' + escapeHtml(label) + '</span><i>▾</i></button><div class="dd-m">' + items.map(([value, label, isOff]) => isOff ? '<div class="off">' + escapeHtml(label) + '</div>' : '<div data-v="' + escapeHtml(value) + '"' + (value === selected ? ' class="on"' : '') + '>' + escapeHtml(label) + '</div>').join('') + '</div></div>';
+      const btlPulldownHtml = (id, selected, label, items, buttonStyle = 'padding:4px 7px;font-size:12px') => '<div class="dd" id="' + id + '"><button type="button" class="dd-b" style="' + buttonStyle + '"><span>' + escapeHtml(label) + '</span><i>▾</i></button><div class="dd-m">' + items.map(([value, label, isOff]) => isOff ? '<div class="off">' + escapeHtml(label) + '</div>' : '<div data-v="' + escapeHtml(value) + '"' + (value === selected ? ' class="on"' : '') + '>' + escapeHtml(label) + '</div>').join('') + '</div></div>';
       const infoMaps = (MASTER.maps || []).map(item => [item.code, [item.code, item.name].filter(Boolean).join(' ')]);
 
       const isMap74 = env.map.startsWith('7-4');
@@ -2669,7 +2583,7 @@
       const noCur = allies.filter(ally => ally.usesMaxStats).map(ally => ally.name);
       const laps = Math.max(1, Math.min(100, +btlState.laps || 20)), trials = 20;
       const has = MASTER.enemies && nodes.length && (MASTER.enemyParties || []).some(item => item.map === mapKey);
-      const simKey = JSON.stringify([btlState.team, mapKey, btlState.myJinkei, btlState.enemyJinkei, btlState.nitou, btlState.kebiAfter7, laps, btlState.startKiryoku, btlState.keepLine, btlState.addSShouriKiryoku]);
+      const simKey = JSON.stringify([btlState.team, mapKey, btlState.myJinkei, btlState.enemyJinkei, btlState.nitou, btlState.kebiAfter7, laps, btlState.keepLine, btlState.addSShouriKiryoku]);
       if (btlState.simuKey !== simKey) {
         btlState.simuResult = has && allies.length ? btlSimuLoop(env, mapKey, laps, trials) : null;
         btlState.simuKey = simKey;
@@ -2704,7 +2618,7 @@
         + (env.isAfter7 ? '<span class="b g">7面以降補正</span>' : '')
         + (env.hasAdvantage ? '<span class="b g">陣形有利(敵防御×0.8)</span>' : '')
         + (env.hasDisadvantage ? '<span class="b">陣形不利(敵防御+10)</span>' : '')
-        + (btlState.map === '検非違使' || btlState.enemyMap === '検非違使' ? '<button type="button" class="chip' + (btlState.kebiAfter7 ? ' on' : '') + '" id="bt_kb7" style="padding:2px 8px;font-size:11px">7面以降:' + (btlState.kebiAfter7 ? '◯' : '×') + '</button>' : '')
+        + (btlState.map === '検非違使' ? '<button type="button" class="chip' + (btlState.kebiAfter7 ? ' on' : '') + '" id="bt_kb7" style="padding:2px 8px;font-size:11px">7面以降:' + (btlState.kebiAfter7 ? '◯' : '×') + '</button>' : '')
         + '</div></div>';
 
       const isWide = btlIsWide();
@@ -2727,7 +2641,6 @@
           + '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span class="sub">' + (dirty ? 'Excel未反映の変更あり' : 'Excelと同じ内容') + '</span><button type="button" class="btn" id="bt_pcopy" style="' + smallStyle + '">Excel用にコピー</button></div>' : '')
         + '</div>';
 
-      const swItems = [['', '（未編成）']].concat(SWORDS.filter(sword => sword.isOwned).map(sword => [sword.name, sword.name + (sword.isKiwame ? '・極' : '')]));
       const troops = (MASTER.equips || []).filter(item => item.group === 'troop');
       const horses = [['', '馬なし']].concat((MASTER.equips || []).filter(item => item.group === 'horse').map(item => [item.name, btlEqText(item)]));
       const treasureOptions = [['', '宝物なし']].concat((MASTER.equips || []).filter(item => item.group === 'treasure').map(item => [item.name, btlEqText(item)]));
@@ -2742,8 +2655,8 @@
         const eqCells = [0, 1, 2].map(equipIdx => {
           if (equipIdx >= slotCount) return '<div class="btl-u-slot">-</div>';
           const curEquip = member.tousouList.at(equipIdx), bgColor = btlTousouColor(curEquip);
-          const pulldownStr = btlPulldownHtml('bt_eq' + slotIdx + '_' + equipIdx, curEquip, btlTousouLabel(curEquip) || '装' + (equipIdx + 1), tousouOptions);
-          return bgColor ? pulldownStr.replace('class="dd-b"', 'class="dd-b" style="background:' + bgColor + ';color:#26304a"') : pulldownStr;
+          const colorStyle = bgColor ? 'background:' + bgColor + ';color:#26304a' : undefined;
+          return btlPulldownHtml('bt_eq' + slotIdx + '_' + equipIdx, curEquip, btlTousouLabel(curEquip) || '装' + (equipIdx + 1), tousouOptions, colorStyle);
         }).join('');
         const slotHorses = horses.map(([value, label]) => {
           const owner = value && !BTL_MANY_HORSES.includes(value) ? btlState.team.findIndex((other, idx) => idx !== slotIdx && other.swordName && other.horse === value) : -1;
@@ -2858,8 +2771,8 @@
       window.scrollTo(0, scrollPos);
       const redraw = () => renderSimBtl(panel);
       const bindSimuPulldown = (id, onPick) => { const pulldown = getEl('#' + id); if (!pulldown) return; pulldown.querySelector('.dd-b').onclick = evt => { evt.stopPropagation(); const isOpen = pulldown.classList.contains('on'); document.querySelectorAll('.dd.on').forEach(elem => elem.classList.remove('on')); if (!isOpen) pulldown.classList.add('on') }; pulldown.querySelector('.dd-m').onclick = evt => { const item = evt.target.closest('[data-v]'); if (item) { onPick(item.dataset.v); redraw() } } };
-      bindSimuPulldown('bt_map', value => { btlState.map = value; btlState.route74 = 'auto'; const tempEnv = btlEnv(); btlState.enemyMap = value.startsWith('7-4') ? btlResolve74Route(tempEnv).eff : btlToEnemyMap(value); btlState.attackerIdx = 0; btlState.defenderIdx = allies.length });
-      panel.querySelectorAll('[data-r74]').forEach(button => button.onclick = () => { btlState.route74 = button.dataset.r74; const tempEnv = btlEnv(); btlState.enemyMap = btlResolve74Route(tempEnv).eff; btlState.attackerIdx = 0; btlState.defenderIdx = allies.length; redraw() });
+      bindSimuPulldown('bt_map', value => { btlState.map = value; btlState.route74 = 'auto'; btlState.attackerIdx = 0; btlState.defenderIdx = allies.length });
+      panel.querySelectorAll('[data-r74]').forEach(button => button.onclick = () => { btlState.route74 = button.dataset.r74; btlState.attackerIdx = 0; btlState.defenderIdx = allies.length; redraw() });
       getEl('#bt_fm').onclick = () => { btlState.isJinkeiOpen = !btlState.isJinkeiOpen; redraw() };
       bindSimuPulldown('bt_mfm', value => { btlState.myJinkei = value });
       bindSimuPulldown('bt_efm', value => { btlState.enemyJinkei = value });
@@ -2949,7 +2862,6 @@
       { touchouNo: 27, name: '鯰尾藤四郎', dageki: 0, tousotsu: 2, kidou: 1, shouryoku: 0 }, { touchouNo: 29, name: '骨喰藤四郎', dageki: 0, tousotsu: 1, kidou: 2, shouryoku: 0 }, { touchouNo: 99, name: '堀川国広', dageki: 0, tousotsu: 1, kidou: 2, shouryoku: 0 }
     ];
     const renketsuState = { swordName: '', target: [0, 0, 0, 0], useCounts: new Array(RENKETSU_LIST.length).fill(0), ownedCounts: new Array(RENKETSU_LIST.length).fill(''), message: '' };
-    const RANBU_ADD = { 6: [1, 1, 1, 1], 7: [2, 2, 2, 2], 8: [4, 2, 2, 4], 9: [4, 4, 4, 4], 10: [14, 14, 14, 14] };
     function calcRenketsuTarget(sword) {
       const formList = getForms(sword);
       const curForm = sword.isKiwame ? '極' : (sword.tokuStage || '初');
@@ -2985,7 +2897,7 @@
       });
       const types = [...byType.values()].map(group => ({ v: group.v, idxs: group.idxs, cap: group.idxs.reduce((total, idx) => total + caps.at(idx), 0) }))
         .filter(renketsuType => renketsuType.cap > 0 && [0, 1, 2, 3].some(statIdx => target.at(statIdx) > 0 && renketsuType.v.at(statIdx) > 0));
-      if (!types.length) { renketsuState.message = '使用できる素材刀剣がありません。'; return }
+      if (!types.length) { renketsuState.message = '使用できる刀剣がありません。'; return }
       const maxPer = types.map(renketsuType => {
         let need = 0;
         for (let statIdx = 0; statIdx < 4; statIdx++)if (target.at(statIdx) > 0 && renketsuType.v.at(statIdx) > 0) need = Math.max(need, Math.ceil(target.at(statIdx) / renketsuType.v.at(statIdx)));
@@ -3078,7 +2990,7 @@
       }).join('');
       const picked = RENKETSU_LIST.map((renketsu, idx) => ({ name: renketsu.name, count: renketsuState.useCounts.at(idx) || 0 })).filter(item => item.count > 0);
       const selectedHtml = picked.length
-        ? '<h2>選択中の素材（最適解・合計 ' + total + '振り）</h2>'
+        ? '<h2>選択中の刀剣（最適解・合計 ' + total + '振り）</h2>'
         + '<div class="card" style="padding:10px 12px;display:flex;flex-wrap:wrap;gap:6px">'
         + picked.map(item => '<span class="b" style="font-size:12.5px;padding:4px 10px"><b>' + escapeHtml(item.name) + '</b> ×' + item.count + '振り</span>').join('')
         + '</div>' : '';
@@ -3093,8 +3005,8 @@
         + (renketsuState.message ? '<div class="sub" style="margin-top:6px;color:var(--navy);font-weight:600">' + escapeHtml(renketsuState.message) + '</div>' : '')
         + '</div>'
         + selectedHtml
-        + '<h2>素材刀剣一覧（合計 ' + total + '振り選択中）</h2>'
-        + '<div class="card" style="padding:6px;overflow-x:auto"><table style="border-collapse:separate;border-spacing:0"><tr><th style="' + stSticky + ';z-index:2;padding:5px 6px">素材刀剣</th>' + stShort.map(label => '<th style="text-align:center;padding:5px 3px;min-width:26px">' + label + '</th>').join('') + '<th style="text-align:center;padding:5px 3px;white-space:nowrap">所持</th><th style="text-align:right;padding:5px 6px;white-space:nowrap">選択</th></tr>' + rows + '</table></div>';
+        + '<h2>使用刀剣一覧（合計 ' + total + '振り選択中）</h2>'
+        + '<div class="card" style="padding:6px;overflow-x:auto"><table style="border-collapse:separate;border-spacing:0"><tr><th style="' + stSticky + ';z-index:2;padding:5px 6px">使用刀剣</th>' + stShort.map(label => '<th style="text-align:center;padding:5px 3px;min-width:26px">' + label + '</th>').join('') + '<th style="text-align:center;padding:5px 3px;white-space:nowrap">所持</th><th style="text-align:right;padding:5px 6px;white-space:nowrap">選択</th></tr>' + rows + '</table></div>';
       getEl('#rnsw').onchange = evt => { pickRenketsuSword(evt.target.value); renderSimuRenketsu(panel) };
       panel.querySelectorAll('[data-tg]').forEach(input => input.onchange = evt => { renketsuState.target[+evt.target.dataset.tg] = Math.max(0, +evt.target.value || 0); renketsuState.message = ''; renderSimuRenketsu(panel) });
       panel.querySelectorAll('[data-hv]').forEach(input => input.onchange = evt => { const value = evt.target.value.trim(); renketsuState.ownedCounts[+evt.target.dataset.hv] = value === '' ? '' : Math.max(0, Math.floor(+value || 0)) });
