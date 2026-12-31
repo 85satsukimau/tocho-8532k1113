@@ -875,29 +875,19 @@
       color: var(--ink)
     }
 
-    .koyomi {
-      width: 100%;
-      margin-top: 10px;
-      padding-top: 8px;
-      border-top: 1px solid var(--line);
-      font-size: 13px
-    }
-
-    .koyomi .next {
-      opacity: .45;
-      font-size: 11.5px
-    }
-
     .check {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 7px 0
+      gap: 8px;
+      padding: 2.5px 0;
+      font-size: 13.5px;
+      font-weight: 350;
+      color: #4e5361;
     }
 
     .check input {
-      width: 18px;
-      height: 18px;
+      width: 15px;
+      height: 15px;
       margin: 0;
       accent-color: var(--navy)
     }
@@ -921,14 +911,48 @@
       text-underline-offset: 4px
     }
 
-    .hsekki {
-      writing-mode: vertical-rl;
-      font: 700 16px/1.2 "Hiragino Mincho ProN", "Yu Mincho", serif;
-      letter-spacing: .28em;
+    .koyomi {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
       color: var(--ink);
-      opacity: .82;
-      padding: 4px 8px;
+      padding: 2px 0 2px 10px;
       border-left: 1px solid var(--line)
+    }
+
+    .koyomi div {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px
+    }
+
+    .koyomi span {
+      writing-mode: vertical-rl;
+      font-size: 12px;
+      letter-spacing: .16em
+    }
+
+    .koyomi small {
+      font-size: 10px;
+      white-space: nowrap;
+      opacity: .65
+    }
+
+    .koyomi .sekki span {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: .28em
+    }
+
+    .koyomi .kou {
+      padding-top: 18px
+    }
+
+    .koyomi .next {
+      padding-top: 36px;
+      opacity: .5
     }
 
     .kv {
@@ -1348,7 +1372,7 @@
       <span id="pt"></span>
       
     </div>
-    <small id="pv_ver">v1.1.90</small>
+    <small id="pv_ver">v1.1.91</small>
   </header>
 
   <main>
@@ -1444,23 +1468,21 @@
       const longitude = 280.459 + 0.98564736 * days + 1.915 * Math.sin(anomaly) + 0.020 * Math.sin(2 * anomaly);
       return Math.floor((((longitude - 315) % 360 + 360) % 360) / 5);
     }
+    // 左から 節気・候・次の節気。名前は縦書き、始まる日はその下に横書き
     function koyomiHtml(today) {
       const shift = (date, n) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + n);
-      // size=3で節気、1で候。今の期間の初日と、次の期間の初日を探す
-      const period = size => {
-        const unit = date => Math.floor(kouIndex(date) / size), current = unit(today);
-        let start = today, next = shift(today, 1);
-        while (unit(shift(start, -1)) === current) start = shift(start, -1);
-        while (unit(next) === current) next = shift(next, 1);
-        return { current, start: formatMd(toDateStr(start)), next: unit(next), nextStart: formatMd(toDateStr(next)) };
-      };
-      const sekki = period(3), kou = period(1);
-      return '<div class="koyomi"><div>' + SEKKI[sekki.current] + ' <span class="sub">' + sekki.start + '〜</span></div>'
-        + '<div>' + ['初候', '次候', '末候'][kou.current % 3] + ' ' + KOU[kou.current] + ' <span class="sub">' + kou.start + '〜</span></div>'
-        + '<div class="next">次の節気 ' + sekki.nextStart + ' ' + SEKKI[sekki.next] + '　／　次の候 ' + kou.nextStart + ' ' + KOU[kou.next] + '</div></div>';
+      const sekkiIndex = date => Math.floor(kouIndex(date) / 3);
+      const startOf = index => { let date = today; while (index(shift(date, -1)) === index(today)) date = shift(date, -1); return date };
+      let next = today;
+      while (sekkiIndex(next) === sekkiIndex(today)) next = shift(next, 1);
+      const column = (type, name, date) => '<div class="' + type + '"><span>' + name + '</span><small>' + formatMd(toDateStr(date)) + '</small></div>';
+      return '<div class="koyomi">' + column('sekki', SEKKI[sekkiIndex(today)], startOf(sekkiIndex))
+        + column('kou', KOU[kouIndex(today)], startOf(kouIndex))
+        // 次の節気
+        // + column('next', SEKKI[sekkiIndex(next)], next)
+        + '</div>';
     }
-
-    /* 今日のつとめ・日誌(この端末のブラウザに保存) */
+    /* 今日のつとめ・日誌(端末のブラウザに保存) */
     const LOG_STORAGE_KEY = 'touken_nikki', DAY_START_HOUR = 5, CHECK_ITEMS = ['日課達成', '散歩'];
     let logs = {};
     try { logs = JSON.parse(localStorage.getItem(LOG_STORAGE_KEY)) || {} } catch (err) { }
@@ -1468,7 +1490,7 @@
     const saveLogs = () => { try { localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(logs)) } catch (err) { alert('この端末に保存できませんでした。') } };
     function todayLogHtml() {
       const day = logDay(), log = logs[day] || {};
-      return '<h2>今日のつとめ（' + formatMd(day) + '）</h2><div class="card" id="tsutome" data-day="' + day + '">'
+      return '<h2>今日のつとめ</h2><div class="card" id="tsutome" data-day="' + day + '">'
         + CHECK_ITEMS.map(item => '<label class="check"><input type="checkbox" value="' + item + '"' + (log.checks?.[item] ? ' checked' : '') + '>' + item + '</label>').join('') + '</div>'
         + '<h2>日誌</h2><div class="card">' + (log.text == null
           ? '<button type="button" class="chip on" id="nikki_new" style="width:100%;padding:8px">今日の日誌を作成</button>'
@@ -1502,7 +1524,7 @@
       const undated = SCHEDULE_LIST.filter(schedule => schedule.lane < 5 && !schedule.start);
       const plannedHtml = soon.map(schedule => scheduleHtml(schedule).replace('<small style', '<small>' + formatMd(schedule.start) + '〜</small> <small style')).concat(undated.map(schedule => scheduleHtml(schedule).replace('<small style', '<small>時期未定</small> <small style'))).join('');
       const shuuninDayHtml = MINE.shuuninDate ? '<div class="sub" style="margin-top:4px;letter-spacing:.08em">就任 ' + (diffDays(MINE.shuuninDate, TODAY) + 1).toLocaleString() + '日目</div>' : '';
-      getEl('#t0').innerHTML = '<div class="card hero"><div class="hdbox"><div class="hy">' + now.getFullYear() + '年</div><div class="hmd">' + toKanjiNum(now.getMonth() + 1) + '月' + toKanjiNum(now.getDate()) + '日</div><div class="hwd">' + WEEKDAYS[now.getDay()] + '曜日</div>' + shuuninDayHtml + '</div><div class="hsekki">' + SEKKI[Math.floor(kouIndex(now) / 3)] + '</div>' + koyomiHtml(now) + '</div>' + todayLogHtml()
+      getEl('#t0').innerHTML = '<div class="card hero"><div class="hdbox"><div class="hy">' + now.getFullYear() + '年</div><div class="hmd">' + toKanjiNum(now.getMonth() + 1) + '月' + toKanjiNum(now.getDate()) + '日</div><div class="hwd">' + WEEKDAYS[now.getDay()] + '曜日</div>' + shuuninDayHtml + '</div>' + koyomiHtml(now) + '</div>' + todayLogHtml()
         + '<h2>顕現記念日</h2><div class="card ann">' + (annivList.length ? annivList.map(anniv => '<div class="big" style="font-size:17px">🎉 ' + escapeHtml(anniv.title) + '</div>').join('') : '<div class="sub">今日が記念日の刀剣男士はいません</div>' + nextAnnivHtml) + '</div>'
         + '<h2>開催中</h2><div class="card">' + (ongoing.map(schedule => scheduleHtml(schedule, schedule.end ? ' <small>あと' + diffDays(TODAY, schedule.end) + '日</small>' : '')).join('') || '<div class="sub">なし</div>') + '</div>'
         + '<h2>開催予定</h2><div class="card">' + (plannedHtml || '<div class="sub">なし</div>') + '</div>';
