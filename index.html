@@ -1372,7 +1372,7 @@
       <span id="pt"></span>
       
     </div>
-    <small id="pv_ver">v1.1.91</small>
+    <small id="pv_ver">v1.1.92</small>
   </header>
 
   <main>
@@ -2737,10 +2737,22 @@
       const result = btlState.simuResult;
       expState.mapCode = btlState.map;
       const expResult = calcSimuExp(), badCount = result ? result.lostCount + result.houkaiCount + result.hakaiCount : 0;
-      const sumBar = '<div id="bt_sum" style="background:var(--chip);border-radius:10px;padding:6px 9px;margin-bottom:6px;cursor:pointer">'
-        + (result && result.fightCount ? '<b>' + (result.missing.length ? '判定不可（敵データ不足）' : result.successCount === trials ? '◎ 周回できる' : result.successCount ? '△ 運次第' : '× 周回できない') + '</b> <span class="sub">' + laps + '周を' + trials + '回中' + result.successCount + '回成功・終了時の最低気力' + Math.round(Math.min(...result.endKiryoku)) + (badCount ? '・敗北/崩壊/破壊あり' : '') + '　▶ログ</span>' : '<span class="sub">部隊か敵データがないため判定できません</span>')
-        + (result ? '<div class="sub">1周の平均：戦闘マス' + result.masuAvg.toFixed(1) + '・資源マス' + result.shigenAvg.toFixed(1) + '</div>' : '')
-        + (expResult && expResult.mapData.code === btlState.map ? '<div class="sub">経験値/周：隊員' + Math.round(expResult.danshiExp).toLocaleString() + '・主' + Math.round(expResult.arujiExp).toLocaleString() + (expResult.sword ? '　' + escapeHtml(expResult.sword.name) + 'の目標まで' + Math.ceil(expResult.needLaps) + '周' : '') + '</div>' : '')
+      const sumRow = (label, value, rowStyle, valueStyle) => '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;' + rowStyle + '"><span>' + label + '</span><span style="font-variant-numeric:tabular-nums;' + valueStyle + '">' + value + '</span></div>';
+      const sumMain = (label, value) => sumRow(label, value, 'font-size:12px', 'font-size:13px;font-weight:600;color:var(--navy)');
+      const sumCell = (label, value) => sumRow(label, value, 'font-size:11px;line-height:1.7;color:var(--sub)', '');
+      const sumGrid = (cells, style) => cells ? '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px;' + style + '">' + cells + '</div>' : '';
+      const hasFight = result && result.fightCount;
+      const sumTitle = !hasFight ? '' : result.missing.length ? '判定不可（敵データ不足）' : result.successCount === trials ? '◎ 周回できる' : result.successCount ? '△ 運次第' : '× 周回できない';
+      const hasExp = expResult && expResult.mapData.code === btlState.map;
+      const sumMains = hasFight ? sumMain('成功（' + laps + '周）', result.successCount + '/' + trials) + sumMain('最低気力', Math.round(Math.min(...result.endKiryoku))) : '';
+      const sumCells = (result ? sumCell('戦闘マス/周', result.masuAvg.toFixed(1)) + sumCell('資源マス/周', result.shigenAvg.toFixed(1)) : '')
+        + (hasExp ? sumCell('隊員EXP/周', Math.round(expResult.danshiExp).toLocaleString()) + sumCell('主EXP/周', Math.round(expResult.arujiExp).toLocaleString()) : '');
+      const sumBar = '<div id="bt_sum" style="border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 2px;margin:8px 0;cursor:pointer">'
+        + (hasFight ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px"><span style="font-weight:600">' + sumTitle + '</span><span class="sub" style="flex:none;color:var(--navy)">ログ ›</span></div>' : '<div class="sub">部隊か敵データがないため判定できません</div>')
+        + (hasFight && badCount ? '<div class="sub" style="color:#c0392b">敗北/崩壊/破壊あり</div>' : '')
+        + sumGrid(sumMains, 'margin:2px 0 4px')
+        + sumGrid(sumCells, 'border-top:1px dashed var(--line);padding-top:3px')
+        + (hasExp && expResult.sword ? '<div class="sub">' + escapeHtml(expResult.sword.name) + 'の目標まで' + Math.ceil(expResult.needLaps) + '周</div>' : '')
         + '</div>';
       const r74Bar = isMap74 ? '<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:6px;padding:6px 8px;background:var(--chip);border-radius:10px">'
         + '<span class="sub" style="font-weight:700">7-4ルート(偵察:' + route74.totRec + ')：</span>'
