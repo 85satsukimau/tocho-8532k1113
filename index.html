@@ -362,30 +362,6 @@
       border-style: dashed
     }
 
-    #rchips .chip i {
-      display: inline-block;
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      box-shadow: inset 0 0 0 1.5px var(--c);
-      margin-right: 5px
-    }
-
-    #rchips .chip[data-ri], #rallres {
-      color: var(--sub)
-    }
-
-    #rchips .chip.on {
-      background: var(--card);
-      border-color: var(--line);
-      color: var(--ink);
-      box-shadow: inset 0 -2px var(--c)
-    }
-
-    #rchips .chip.on i {
-      background: var(--c)
-    }
-
     .tabs {
       display: flex;
       overflow-x: auto;
@@ -1130,31 +1106,6 @@
       padding: 3px 10px
     }
 
-    #rchips .chip[data-ri],
-    #rallres {
-      color: var(--sub)
-    }
-
-    #rchips .chip i {
-      display: inline-block;
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      box-shadow: inset 0 0 0 1.5px var(--c);
-      margin-right: 5px
-    }
-
-    #rchips .chip.on {
-      background: var(--card);
-      border-color: var(--line);
-      color: var(--ink);
-      box-shadow: inset 0 -2px var(--c)
-    }
-
-    #rchips .chip.on i {
-      background: var(--c)
-    }
-
     .dim .bar:not(.hl) {
       opacity: .28
     }
@@ -1504,7 +1455,7 @@
       <span id="pt"></span>
       
     </div>
-    <small id="pv_ver">v1.1.93</small>
+    <small id="pv_ver">v1.1.94</small>
   </header>
 
   <main>
@@ -3326,11 +3277,11 @@
       const resIdx = new Array(0, 1, 2, 3), defIdx = new Array(4, 5, 6), extIdx = new Array(7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19);
       const allResOn = resIdx.every(resIdx => graphState.shownItems.has(resIdx));
       const actor = [...graphState.shownItems].sort((left, right) => left - right);
-      const chipH = resIdx => '<button class="chip' + (graphState.shownItems.has(resIdx) ? ' on' : '') + '" data-ri="' + resIdx + '" style="--c:' + RES_COLORS.at(resIdx) + '"><i></i>' + RES_NAMES.at(resIdx) + '</button>';
+      const chipH = resIdx => '<button class="' + (graphState.shownItems.has(resIdx) ? 'on' : '') + '" data-ri="' + resIdx + '" style="--c:' + RES_COLORS.at(resIdx) + '"><i></i>' + RES_NAMES.at(resIdx) + '</button>';
       const modeBar = '<div class="chips" style="margin-bottom:6px" id="rmode">' + new Array(new Array('all', '推移グラフ'), new Array('month', '月毎の記録')).map(([key, label]) => '<button class="chip' + (graphState.mode === key ? ' on' : '') + '" data-md="' + key + '">' + label + '</button>').join('') + '</div>';
-      const resBtn = '<button class="chip' + (allResOn ? ' on' : '') + '" id="rallres" style="--c:#0f766e"><i></i>資源</button>';
-      const resToggle = '<button class="chip" id="rresopen">' + (graphState.showResources ? '▲ 資源を閉じる' : '▼ 資源を個別選択') + '</button>';
-      const itemBar = '<div class="chips" style="flex-wrap:wrap;overflow:visible" id="rchips">' + resBtn + defIdx.map(chipH).join('') + resToggle + (graphState.showResources ? resIdx.map(chipH).join('') : '') + '<button class="chip" id="rmore">' + (graphState.showOthers ? '▲ 他の道具を閉じる' : '＋ 他の道具を表示（13種）') + '</button>' + (graphState.showOthers ? extIdx.map(chipH).join('') : '') + '</div>';
+      const resBtn = '<button class="' + (allResOn ? 'on' : '') + '" id="rallres" style="--c:#0f766e"><i></i>資源</button>';
+      const resToggle = '<button id="rresopen">' + (graphState.showResources ? '▲ 資源を閉じる' : '▼ 資源を個別選択') + '</button>';
+      const itemBar = '<div class="lg" id="rchips">' + resBtn + defIdx.map(chipH).join('') + resToggle + (graphState.showResources ? resIdx.map(chipH).join('') : '') + '<button id="rmore">' + (graphState.showOthers ? '▲ 他の道具を閉じる' : '＋ 他の道具を表示（13種）') + '</button>' + (graphState.showOthers ? extIdx.map(chipH).join('') : '') + '</div>';
       const bindCommon = () => {
         getEl('#rmode').onclick = evt => { if (evt.target.dataset.md) { graphState.mode = evt.target.dataset.md; graphState.pickedPoint = -1; renderGraph(panel) } };
         getEl('#rallres').onclick = () => { if (resIdx.every(resIdx => graphState.shownItems.has(resIdx))) { resIdx.forEach(resIdx => graphState.shownItems.delete(resIdx)) } else { resIdx.forEach(resIdx => graphState.shownItems.add(resIdx)) } renderGraph(panel) };
