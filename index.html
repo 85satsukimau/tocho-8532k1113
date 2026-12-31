@@ -1472,7 +1472,7 @@
       <span id="pt"></span>
 
     </div>
-    <small id="pv_ver">v1.1.95</small>
+    <small id="pv_ver">v1.1.96</small>
   </header>
 
   <main>
@@ -1634,7 +1634,7 @@
     /* 刀帳 */
     const touchouState = { query: '', toushu: [], touha: [], chips: [], sortKey: 'no', statBasis: 'cur', isAsc: true }, nameToHue = text => { let hue = 0; for (const char of text || '') hue = (hue * 31 + char.charCodeAt(0)) % 360; return hue };
     const STAT_BASIS_LIST = [{ value: 'cur', label: '現在値' }, { value: 'ini', label: '初期値' }].concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(level => ({ value: 'r' + level, label: '乱舞' + level + '最大' })));
-    const SORT_LIST = [{ value: 'no', label: '刀帳順' }, { value: 'name', label: '名前順' }, { value: 'rare', label: 'レア度順' }, { value: 'impl', label: '実装日順' }, { value: 'got', label: '顕現日順' }, { value: 'lv', label: 'レベル順' }, { value: 'ranbu', label: '乱舞レベル順' }, { value: 'exp', label: '経験値順' }].concat(STAT_NAMES.slice(0, 8).map((level, statIdx) => ({ value: 'st' + statIdx, label: level + '順' })));
+    const SORT_LIST = [{ value: 'no', label: '刀帳順' }, { value: 'name', label: '名前順' }, { value: 'rare', label: 'レア度順' }, { value: 'impl', label: '実装日順' }, { value: 'got', label: '入手順' }, { value: 'lv', label: 'レベル順' }, { value: 'ranbu', label: '乱舞レベル順' }, { value: 'exp', label: '経験値順' }].concat(STAT_NAMES.slice(0, 8).map((level, statIdx) => ({ value: 'st' + statIdx, label: level + '順' })));
     function getRanbuJoushou(ranbuLv) {
       return [0, 1, 2, 3, 4, 5, 6, 7].map(statIdx => Object.entries(MASTER.ranbuJoushou || {}).reduce((total, [level, values]) => +level <= ranbuLv ? total + (+values[statIdx] || 0) : total, 0));
     }
@@ -1748,7 +1748,7 @@
         if (sword.canShugyou) badges.push('<span class="b">修行可能</span>'); else if (sword.noKiwame) badges.push('<span class="b m">極未実装</span>');
         sword.tags.forEach(tag => badges.push('<span class="b g">' + escapeHtml(tag) + '</span>'));
         const kiwameBadge = sword.isKiwame ? ' <span class="b o" style="vertical-align:middle">極</span>' : '';
-        return '<div class="it" data-i="' + idx + '"><div class="ic" style="--h:' + nameToHue(sword.touha || sword.toushu) + '">' + escapeHtml(TOUSHU_SHORT[sword.toushu] || (sword.toushu || '')[0] || '') + '</div><div class="m"><span class="sub">No.' + sword.touchouNo + ' ・ ' + escapeHtml(sword.toushu) + (sword.rare ? ' ・ レア' + sword.rare : '') + '</span><b>' + escapeHtml(sword.name) + kiwameBadge + makeLvRanbuHtml(sword) + '</b><span class="sub">' + (sword.isOwned ? (sword.kengenDate ? '顕現日' + formatYmd(sword.kengenDate) : '所持') : '未所持') + '</span></div><div class="bd">' + badges.join('') + '</div></div>'
+        return '<div class="it" data-i="' + idx + '"><div class="ic" style="--h:' + nameToHue(sword.touha || sword.toushu) + '">' + escapeHtml(TOUSHU_SHORT[sword.toushu] || (sword.toushu || '')[0] || '') + '</div><div class="m"><span class="sub">No.' + sword.touchouNo + ' ・ ' + escapeHtml(sword.toushu) + (sword.rare ? ' ・ レア' + sword.rare : '') + '</span><b>' + escapeHtml(sword.name) + kiwameBadge + makeLvRanbuHtml(sword) + '</b><span class="sub">' + (sword.isOwned ? (sword.kengenDate ? '顕現日 ' + formatYmd(sword.kengenDate) : '所持') : '未所持') + '</span></div><div class="bd">' + badges.join('') + '</div></div>'
       }).join('') || '<div class="sub" style="padding:14px">該当なし</div>'
     }
     const getForms = sword => [{ formName: '初', lv: 1, stats: sword.stats }].concat(sword.tokuForms || [], sword.hasKiwame ? [{ formName: '極', stats: sword.kiwame.stats }] : []);
