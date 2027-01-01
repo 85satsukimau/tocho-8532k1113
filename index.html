@@ -1476,7 +1476,7 @@
       <span id="pt"></span>
 
     </div>
-    <small id="pv_ver">v1.1.98</small>
+    <small id="pv_ver">v1.1.99</small>
   </header>
 
   <main>
@@ -1861,6 +1861,7 @@
     const SIMU_LIST = [
       { id: 'btl', name: '周回', render: renderSimBtl },
       { id: 'expd', name: '遠征', render: renderSimuExpd },
+      { id: 'tantou', name: '鍛刀', render: renderSimuTantou },
       { id: 'ren', name: '錬結', render: renderSimuRenketsu }
     ];
     function initSimu() {
@@ -3112,6 +3113,60 @@
       }
     }
 
+
+    /* 鍛刀シミュレーター */
+    const TANTOU_PT = 5; // 鍛刀1回（依頼札1枚）の権限ポイント
+    const TANTOU_FUDA = [['富士札', 60, 7], ['松札', 20, 8], ['竹札', 15, 9], ['梅札', 10, 10]]; // [名前, pt, 資源メモの列]
+    const TANTOU_KEY = 'touken_tantou';
+    const tantouMemo = (MINE.resourceMemo || []).at(-1);
+    const tantouState = { now: '', goal: 5000, cost: 700, owned: {}, use: {} };
+    try {
+      const saved = JSON.parse(localStorage.getItem(TANTOU_KEY)) || {};
+      // 資源メモが新しくなったら、手入力した所持数は捨ててメモの値を使う
+      if (saved.memoDate !== (tantouMemo ? tantouMemo.date : '')) delete saved.owned;
+      if (!saved.v && saved.goal === 10000) delete saved.goal; // 以前の初期値は引き継がない
+      Object.assign(tantouState, saved);
+    } catch (err) { }
+    const tantouOwned = col => tantouState.owned[col] ?? (tantouMemo ? +tantouMemo.items[col] || 0 : 0);
+    function calcSimuTantou() {
+      const fuda = TANTOU_FUDA.map(([name, pt, col]) => {
+        const owned = tantouOwned(col), use = tantouState.use[col] ?? owned;
+        return { name, pt, col, owned, use, gain: use * pt };
+      });
+      const fudaPt = fuda.reduce((sum, item) => sum + item.gain, 0);
+      const plain = Math.ceil(Math.max(0, tantouState.goal - (+tantouState.now || 0) - fudaPt) / TANTOU_PT); // 札なしの鍛刀
+      const fudaCount = fuda.reduce((sum, item) => sum + item.use, 0); // 札ありも依頼札と資源を使う
+      const count = plain + fudaCount;
+      return { fuda, plain, fudaCount, count, resource: count * tantouState.cost, total: plain * TANTOU_PT + fudaPt };
+    }
+    function renderSimuTantou(panel) {
+      const calc = calcSimuTantou(), formatNum = value => value.toLocaleString();
+      const input = (key, value, width = '100%') => '<input type="text" inputmode="numeric" data-tn="' + key + '" value="' + addComma(value) + '" style="width:' + width + ';padding:4px 8px;text-align:right">';
+      const short = (owned, need) => need > owned ? '<b style="color:#c0392b">' + formatNum(need - owned) + '</b>' : '-';
+      const field = (label, key, value) => '<div><div class="sub">' + label + '</div>' + input(key, value) + '</div>';
+      const kv = (label, value) => '<div class="kv"><span>' + label + '</span><b>' + value + '</b></div>';
+      panel.innerHTML = '<div class="card" style="padding:10px 12px">'
+        + '<div class="row" style="gap:6px">' + field('現在の権限ポイント', 'now', tantouState.now) + field('目標権限ポイント', 'goal', tantouState.goal) + '</div>'
+        + '<div class="row" style="gap:6px">' + field('1回の各資源', 'cost', tantouState.cost) + '</div>'
+        + kv('必要鍛刀回数', formatNum(calc.count) + ' 回') + kv('内訳（札なし／札あり）', formatNum(calc.plain) + ' 回／' + formatNum(calc.fudaCount) + ' 回') + kv('必要各資源', formatNum(calc.resource))
+        + '</div>'
+        + '<div class="card" style="padding:8px 10px"><table style="font-size:12px"><tr><th>札</th><th>所持</th><th>使用</th><th>獲得pt</th><th>不足</th></tr>'
+        + '<tr><td>依頼札</td><td>' + input('owned.5', tantouOwned(5), '70px') + '</td><td>' + formatNum(calc.count) + '</td><td>' + formatNum(calc.plain * TANTOU_PT) + '</td><td>' + short(tantouOwned(5), calc.count) + '</td></tr>'
+        + '<tr><td>手伝い札</td><td>' + input('owned.6', tantouOwned(6), '70px') + '</td><td>-</td><td>-</td><td>-</td></tr>'
+        + calc.fuda.map(item => '<tr><td>' + item.name + '<div class="sub">' + item.pt + 'pt</div></td><td>' + input('owned.' + item.col, item.owned, '70px') + '</td><td>' + input('use.' + item.col, item.use, '60px') + '</td><td>' + formatNum(item.gain) + '</td><td>' + short(item.owned, item.use) + '</td></tr>').join('')
+        + '<tr><td><b>獲得計</b></td><td></td><td></td><td><b>' + formatNum(calc.total) + '</b></td><td></td></tr></table></div>'
+        + '<div class="card" style="padding:8px 10px"><table style="font-size:12px"><tr><th>資源</th><th>所持</th><th>必要</th><th>不足</th></tr>'
+        + ['木炭', '玉鋼', '冷却材', '砥石'].map((name, col) => '<tr><td>' + name + '</td><td>' + input('owned.' + col, tantouOwned(col), '110px') + '</td><td>' + formatNum(calc.resource) + '</td><td>' + short(tantouOwned(col), calc.resource) + '</td></tr>').join('')
+        + '</table></div>'
+      panel.querySelectorAll('[data-tn]').forEach(elem => elem.onchange = () => {
+        const [key, col] = elem.dataset.tn.split('.'), text = elem.value.trim(), value = Math.max(0, Math.floor(removeComma(text)));
+        if (!col) tantouState[key] = key === 'now' && text === '' ? '' : value;
+        else if (text === '') delete tantouState[key][col];
+        else tantouState[key][col] = value;
+        try { localStorage.setItem(TANTOU_KEY, JSON.stringify({ ...tantouState, v: 2, memoDate: tantouMemo ? tantouMemo.date : '' })) } catch (err) { }
+        renderSimuTantou(panel);
+      });
+    }
 
     /* 錬結シミュレーター（#t3） */
     const RENKETSU_LIST = [
