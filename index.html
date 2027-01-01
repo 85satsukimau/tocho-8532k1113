@@ -1361,6 +1361,10 @@
       display: none
     }
 
+    #bt_tabs {
+      flex-wrap: wrap
+    }
+
     .btl-split.wide .tabs {
       flex-wrap: wrap
     }
@@ -1472,7 +1476,7 @@
       <span id="pt"></span>
 
     </div>
-    <small id="pv_ver">v1.1.97</small>
+    <small id="pv_ver">v1.1.98</small>
   </header>
 
   <main>
@@ -1855,8 +1859,7 @@
     /* シミュレーター（共通切り替え枠） */
     const simuState = { cur: 'btl' };
     const SIMU_LIST = [
-      { id: 'btl', name: '編成・周回', render: renderSimBtl },
-      { id: 'exp', name: '経験値・育成', render: renderSimuExp },
+      { id: 'btl', name: '周回', render: renderSimBtl },
       { id: 'expd', name: '遠征', render: renderSimuExpd },
       { id: 'ren', name: '錬結', render: renderSimuRenketsu }
     ];
@@ -1869,8 +1872,8 @@
       if (simu.render) { simu.render(body) }
       else { body.innerHTML = '<div class="card"><b>' + simu.name + 'シミュレーター</b><div class="sub" style="margin-top:4px">準備中です。機能を追加するとここに表示されます。</div></div>' }
     }
-    
-    /* 編成・周回シミュレーター */
+
+    /* 周回シミュレーター（編成・戦闘） */
     const BTL_JINKEI = {
       魚鱗: { kidou: 1, atk: 1.1, def: 0.95, strongVs: '鶴翼', weakVs: '逆行' }, 横隊: { kidou: 1, atk: 1.2, def: 0.98, strongVs: '方陣', weakVs: '鶴翼' },
       鶴翼: { kidou: 0.9, atk: 1, def: 1.05, strongVs: '横隊', weakVs: '魚鱗' }, 方陣: { kidou: 0.9, atk: 0.9, def: 1.1, strongVs: '雁行', weakVs: '横隊' },
@@ -2380,7 +2383,7 @@
       const units = [...allies, ...enemies];
       const unitLabel = unit => unit.isEnemy ? '[敵] ' + unit.name + '（' + unit.masuIds.join('・') + '）' : unit.name;
       const noCur = allies.filter(ally => ally.usesMaxStats).map(ally => ally.name);
-      const laps = Math.max(1, Math.min(100, +btlState.laps || 20)), trials = 20;
+      const laps = Math.max(1, Math.min(100, Math.floor(+btlState.laps || 20))), trials = 20;
       const has = MASTER.enemies && nodes.length && (MASTER.enemyParties || []).some(item => item.map === mapKey);
       const simKey = JSON.stringify([btlState.team, mapKey, btlState.myJinkei, btlState.enemyJinkei, btlState.nitou, btlState.kebiAfter7, laps, btlState.keepLine, btlState.addSShouriKiryoku]);
       if (btlState.simuKey !== simKey) {
@@ -2396,16 +2399,13 @@
       const sumGrid = (cells, style) => cells ? '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px;' + style + '">' + cells + '</div>' : '';
       const hasFight = result && result.fightCount;
       const sumTitle = !hasFight ? '' : result.missing.length ? '判定不可（敵データ不足）' : result.successCount === trials ? '◎ 周回できる' : result.successCount ? '△ 運次第' : '× 周回できない';
-      const hasExp = expResult && expResult.mapData.code === btlState.map;
       const sumMains = hasFight ? sumMain('成功（' + laps + '周）', result.successCount + '/' + trials) + sumMain('最低気力', Math.round(Math.min(...result.endKiryoku))) : '';
-      const sumCells = (result ? sumCell('戦闘マス/周', result.masuAvg.toFixed(1)) + sumCell('資源マス/周', result.shigenAvg.toFixed(1)) : '')
-        + (hasExp ? sumCell('隊員EXP/周', Math.round(expResult.danshiExp).toLocaleString()) + sumCell('主EXP/周', Math.round(expResult.arujiExp).toLocaleString()) : '');
+      const sumCells = result ? sumCell('戦闘マス/周', result.masuAvg.toFixed(1)) + sumCell('資源マス/周', result.shigenAvg.toFixed(1)) : '';
       const sumBar = '<div id="bt_sum" style="border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 2px;margin:8px 0;cursor:pointer">'
         + (hasFight ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px"><span style="font-weight:600">' + sumTitle + '</span><span class="sub" style="flex:none;color:var(--navy)">ログ ›</span></div>' : '<div class="sub">部隊か敵データがないため判定できません</div>')
         + (hasFight && badCount ? '<div class="sub" style="color:#c0392b">敗北/崩壊/破壊あり</div>' : '')
         + sumGrid(sumMains, 'margin:2px 0 4px')
         + sumGrid(sumCells, 'border-top:1px dashed var(--line);padding-top:3px')
-        + (hasExp && expResult.sword ? '<div class="sub">' + escapeHtml(expResult.sword.name) + 'の目標まで' + Math.ceil(expResult.needLaps) + '周</div>' : '')
         + '</div>';
       const r74Bar = isMap74 ? '<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:6px;padding:6px 8px;background:var(--chip);border-radius:10px">'
         + '<span class="sub" style="font-weight:700">7-4ルート(偵察:' + route74.totRec + ')：</span>'
@@ -2414,9 +2414,11 @@
       const envCard = '<div class="card" style="padding:10px 12px;position:relative;z-index:6">'
         + '<div class="row" style="gap:6px;margin-bottom:6px">'
         + '<div style="flex:1.1"><div class="sub">合戦場（戦場情報）</div>' + btlPulldownHtml('bt_map', btlState.map, btlState.map, infoMaps.length ? infoMaps : BTL_ENEMY_MAPS.map(item => [item, item])) + '</div>'
+        + '<div style="flex:none"><div class="sub">周回数</div><input type="number" min="1" id="bt_laps" value="' + (+btlState.laps || 20) + '" style="width:70px;padding:4px 8px;text-align:right"></div>'
         + '</div>'
         + r74Bar
         + sumBar
+        + ((+btlState.laps || 20) > 100 ? '<div class="sub">戦闘の判定は100周まで、経験値・資源は' + (+btlState.laps) + '周で計算</div>' : '')
         + (btlState.isJinkeiOpen ? '<div class="row" style="gap:6px;margin-bottom:6px">'
           + '<div><div class="sub">自陣形</div>' + btlPulldownHtml('bt_mfm', btlState.myJinkei, btlState.myJinkei, Object.keys(BTL_JINKEI).map(item => [item, item])) + '</div>'
           + '<div><div class="sub">敵陣形</div>' + btlPulldownHtml('bt_efm', btlState.enemyJinkei, btlState.enemyJinkei, Object.keys(BTL_JINKEI).map(item => [item, item])) + '</div>'
@@ -2430,7 +2432,9 @@
         + (env.hasAdvantage ? '<span class="b g">陣形有利(敵防御×0.8)</span>' : '')
         + (env.hasDisadvantage ? '<span class="b">陣形不利(敵防御+10)</span>' : '')
         + (btlState.map === '検非違使' ? '<button type="button" class="chip' + (btlState.kebiAfter7 ? ' on' : '') + '" id="bt_kb7" style="padding:2px 8px;font-size:11px">7面以降:' + (btlState.kebiAfter7 ? '◯' : '×') + '</button>' : '')
-        + '</div></div>';
+        + '</div>'
+        + expSummaryHtml(expResult)
+        + '</div>';
 
       const isWide = btlIsWide();
       const rightTab = isWide && btlState.tab === 'team' ? 'loop' : btlState.tab;
@@ -2501,7 +2505,7 @@
       }).join('');
 
       const tabs = '<div class="tabs" id="bt_tabs">'
-        + [['team', '部隊編成'], ['loop', '無限周回・気力'], ['spd', '機動順'], ['log', '戦闘ログ'], ['dmg', 'ダメージ'], ['sim', '誉・遠戦順'], ['foe', '敵編成']].map(([key, label]) => '<button type="button" class="' + (key === 'team' ? 'btl-tab-team ' : '') + (rightTab === key ? 'on' : '') + '" data-t="' + key + '">' + label + '</button>').join('')
+        + [['team', '部隊編成'], ['loop', '無限周回・気力'], ['spd', '機動順'], ['log', '戦闘ログ'], ['dmg', 'ダメージ'], ['sim', '誉・遠戦順'], ['foe', '敵編成'], ['calc', '倍率・条件'], ['char', '目標Lv試算'], ['info', '戦場データ'], ['res', '資源・ドロップ']].map(([key, label]) => '<button type="button" class="' + (key === 'team' ? 'btl-tab-team ' : '') + (rightTab === key ? 'on' : '') + '" data-t="' + key + '">' + label + '</button>').join('')
         + '</div>';
 
 
@@ -2555,6 +2559,8 @@
               + (foes.missing.length ? '<div style="font-size:12px;color:#c0392b">敵一覧に無い：' + escapeHtml(foes.missing.join('、')) + '</div>' : '') + '</div>'
           }).join('') || '<div class="sub">敵部隊が未登録</div>')
           + '</div>').join('') || '<div class="card"><div class="sub">戦場マップにこのマップがありません。</div></div>';
+      } else if (EXP_TABS.includes(rightTab)) {
+        body = expBodyHtml(expResult, rightTab);
       } else {
         const sure = result && result.fightCount && !result.missing.length;
         const verdict = !sure ? '判定不可' : result.successCount === trials ? '◎ 維持できる' : result.successCount ? '△ 運次第' : '× 維持できない';
@@ -2562,7 +2568,6 @@
           + '<div class="row" style="gap:6px">'
           + '<div><div class="sub">開始気力</div><input type="number" min="0" max="100" id="bt_ki0" value="' + (btlState.team[0].startKiryoku ?? 90) + '" style="padding:4px 8px"></div>'
           + '<div><div class="sub">維持ライン</div><input type="number" min="0" max="100" id="bt_line" value="' + (btlState.keepLine ?? '') + '" placeholder="自動 ' + btlLine(btlEnv()) + '" style="padding:4px 8px"></div>'
-          + '<div><div class="sub">周回数</div><input type="number" min="1" max="100" id="bt_laps" value="' + laps + '" style="padding:4px 8px"></div>'
           + '</div>'
           + (result ? '<div class="kv"><span>気力' + (btlLine(btlEnv())) + '以上の維持</span><b>' + verdict + '（' + result.successCount + '/' + trials + '回成功）</b></div>'
             + '<div class="kv"><span>敗北 / 戦線崩壊 / 破壊</span><span>' + result.lostCount + ' / ' + result.houkaiCount + ' / ' + result.hakaiCount + '（全' + result.fightCount + '戦）</span></div>'
@@ -2581,6 +2586,8 @@
       const leftPane = panel.querySelector('.btl-left'); if (leftPane) leftPane.scrollTop = leftScrollPos;
       window.scrollTo(0, scrollPos);
       const redraw = () => renderSimBtl(panel);
+      getEl('#bt_laps').onchange = evt => { btlState.laps = Math.max(1, Math.floor(+evt.target.value || 20)); redraw() };
+      bindExp(rightTab, redraw);
       const bindSimuPulldown = (id, onPick) => bindPickPulldown(id, onPick, redraw);
       bindSimuPulldown('bt_map', value => { btlState.map = value; btlState.route74 = 'auto'; btlState.attackerIdx = 0; btlState.defenderIdx = allies.length });
       panel.querySelectorAll('[data-r74]').forEach(button => button.onclick = () => { btlState.route74 = button.dataset.r74; btlState.attackerIdx = 0; btlState.defenderIdx = allies.length; redraw() });
@@ -2655,17 +2662,16 @@
         getEl('#bt_ki0').onchange = evt => { btlState.team.forEach(member => member.startKiryoku = num(evt.target.value)); redraw() };
         if (getEl('#bt_adv')) getEl('#bt_adv').onclick = () => { btlState.advice = { key: simKey, list: btlFindAdvice(mapKey, laps, trials) }; redraw() };
         getEl('#bt_line').onchange = evt => { btlState.keepLine = evt.target.value === '' ? undefined : num(evt.target.value); redraw() };
-        getEl('#bt_laps').onchange = evt => { btlState.laps = Math.max(1, Math.min(100, +evt.target.value || 20)); redraw() };
       }
     }
 
-    /* 経験値・育成シミュレーター */
+    /* 周回シミュレーター（経験値・育成） */
     const EXP_SHOURI_HYOUKA = [{ label: 'S', danshiRate: 1.2, arujiRate: 1.25 }, { label: '一騎打ちS', danshiRate: 1, arujiRate: 1.25 }, { label: 'A-S', danshiRate: 1.2, arujiRate: 1.125 }, { label: 'A', danshiRate: 1.2, arujiRate: 1 }, { label: 'B', danshiRate: 1, arujiRate: 0.625 }, { label: 'C', danshiRate: 1, arujiRate: 0.375 }, { label: '敗北', danshiRate: 0.8, arujiRate: 0 }];
     const EXP_KIRYOKU = [{ label: 'なし', rate: 1 }, { label: '絶好調/好調(50~100)', rate: 1.3 }, { label: '普通(20~49)', rate: 1.2 }, { label: '疲労(10~19)', rate: 1.15 }, { label: '重疲労/疲労困憊(0~9)', rate: 1.05 }];
     const FRAGMENT_NAMES = ['鍔・月下梅樹透図', '鍔・双鶴図', '三所物・菊', '三所物・獅子', '獅子螺鈿鞍', '南蛮銅具足', '曜変天目', '鍔・赤銅地勝虫図', '鍔・鳳凰透図', '木彫りの狗児', '唐物肩衝茶入 銘初花', '風神雷神図屏風', '小桜韋威鎧兜'];
     const SHUGYOU_GUIDE = { 短刀: { lv: 35, exp: 2000000 }, 脇差: { lv: 55, exp: 17000000 }, 打刀: { lv: 50, exp: 15000000 }, 太刀: { lv: 45, exp: 10000000 }, 大太刀: { lv: 35, exp: 2000000 }, 槍: { lv: 60, exp: 30000000 }, 薙刀: { lv: 60, exp: 20000000 }, 剣: { lv: 40, exp: 7000000 } };
     const expState = {
-      tab: 'info', mapCode: '5-4', laps: 15,
+      mapCode: '5-4',
       arujiRate: 1, arujiHyouka: 'A-S',
       danshiRate: 1, isLeader: false, homareFocus: false, homareSplit: true, hasKebiishi: false, danshiHyouka: 'A-S', isIkyo: false, kiryoku: 'なし',
       kobanRate: 1, fragmentRate: 1,
@@ -2679,7 +2685,7 @@
     function calcSimuExp() {
       const mapData = (MASTER.maps || []).find(item => item.code === expState.mapCode) || (MASTER.maps || []).at(0);
       if (!mapData) return null;
-      const laps = Math.max(1, Math.floor(+expState.laps || 1));
+      const laps = Math.max(1, Math.floor(+btlState.laps || 20));
       const lapMinutes = mapData.lapMinutes, hrs = lapMinutes * laps / 60;
       const arujiRankRate = (EXP_SHOURI_HYOUKA.find(item => item.label === expState.arujiHyouka) || EXP_SHOURI_HYOUKA.at(2)).arujiRate;
       const danshiRankRate = (EXP_SHOURI_HYOUKA.find(item => item.label === expState.danshiHyouka) || EXP_SHOURI_HYOUKA.at(2)).danshiRate;
@@ -2720,14 +2726,14 @@
       }
       return { mapData: mapData, laps, lapMinutes: lapMinutes, arujiSteps, danshiSteps, arujiPerHour: perHour(arujiExp), danshiPerHour: perHour(danshiExp), arujiExp: arujiExp, arujiTotal: arujiExp * laps, danshiExp: danshiExp, danshiTotal: danshiExp * laps, resources: resources, fragments: frags, sword: sword, tableKey: key, needExp, needLaps, needMinutes: needMin };
     }
-    function renderSimuExp(panel) {
-      const calc = calcSimuExp();
-      if (!calc) { panel.innerHTML = '<div class="card"><div class="sub">戦場データがありません。先にデータ更新.commandを実行してください。</div></div>'; return }
-      const formatNum = (value, digits = 0) => value.toLocaleString(undefined, { maximumFractionDigits: digits });
-      const formatMinutes = minutes => { const hours = Math.floor(minutes / 60), restMin = Math.round(minutes % 60); return hours ? (hours + '時間' + restMin + '分') : restMin + '分' };
-      const bItems = (MASTER.maps || []).map(item => [item.code, [item.code, item.name].filter(Boolean).join(' ')]);
-      const expPulldownHtml = (id, selected, label, items) => '<div class="dd" id="' + id + '"><button type="button" class="dd-b" style="padding:5px 8px;font-size:12.5px"><span>' + escapeHtml(label) + '</span><i>▾</i></button><div class="dd-m">' + items.map(([value, label]) => '<div data-v="' + escapeHtml(value) + '"' + (value === selected ? ' class="on"' : '') + '>' + escapeHtml(label) + '</div>').join('') + '</div></div>';
-      const info = calc.mapData.info;
+    const EXP_TABS = ['calc', 'char', 'info', 'res'];
+    const EXP_NO_DATA = '<div class="card"><div class="sub">戦場データがありません。先にデータ更新.commandを実行してください。</div></div>';
+    const formatExpNum = (value, digits = 0) => value.toLocaleString(undefined, { maximumFractionDigits: digits });
+    const formatExpMinutes = minutes => { const hours = Math.floor(minutes / 60), restMin = Math.round(minutes % 60); return hours ? (hours + '時間' + restMin + '分') : restMin + '分' };
+    // 経験値の要約（どのタブでも表示）
+    function expSummaryHtml(calc) {
+      if (!calc) return '';
+      const formatNum = formatExpNum, formatMinutes = formatExpMinutes;
       const stepTable = (title, base, steps, result, hourly) => {
         let exp = base;
         return '<table style="font-size:12px;margin-top:6px"><tr><th>' + title + '</th><th>倍率</th><th>経験値</th></tr>'
@@ -2737,11 +2743,7 @@
           + '<tr><td>1時間あたり</td><td></td><td>' + formatNum(hourly, 2) + '</td></tr></table>';
       };
 
-      const topCard = '<div class="card" style="padding:11px 12px;position:relative;z-index:5">'
-        + '<div class="row" style="margin-bottom:8px;gap:6px;align-items:center">'
-        + '<div style="flex:2">' + expPulldownHtml('ex_btl', expState.mapCode, calc.mapData.code + ' ' + calc.mapData.name, bItems) + '</div>'
-        + '<div style="flex:1;display:flex;align-items:center;gap:4px"><span class="sub" style="flex:none">周回</span><input type="number" min="1" id="ex_lap" value="' + expState.laps + '" style="padding:5px 6px;text-align:right;font-size:13px"></div>'
-        + '</div>'
+      return '<div>'
         + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:7px 0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line)">'
         + '<div><div class="sub">隊員 獲得経験値（1周 / 累計）</div><b style="font-size:14.5px;color:var(--ac2)">' + formatNum(calc.danshiExp) + '</b> <span class="sub">/ ' + formatNum(calc.danshiTotal) + '</span><div class="sub">1時間あたり ' + formatNum(calc.danshiPerHour) + '</div></div>'
         + '<div><div class="sub">主 獲得経験値（1周 / 累計）</div><b style="font-size:14.5px;color:var(--navy)">' + formatNum(calc.arujiExp) + '</b> <span class="sub">/ ' + formatNum(calc.arujiTotal) + '</span><div class="sub">1時間あたり ' + formatNum(calc.arujiPerHour) + '</div></div>'
@@ -2749,18 +2751,21 @@
         + '<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--sub);margin-top:6px">'
         + '<span>1周：<b>' + calc.lapMinutes.toFixed(1) + '分</b>（計 ' + formatMinutes(calc.lapMinutes * calc.laps) + '）</span>'
         + '</div>'
+        + (calc.sword ? '<div class="sub">' + escapeHtml(calc.sword.name) + 'の目標まで' + Math.ceil(calc.needLaps) + '周</div>' : '')
         + '<details id="ex_how"' + (expState.isHowOpen ? ' open' : '') + ' style="margin-top:6px"><summary class="sub" style="cursor:pointer">計算過程</summary>'
         + stepTable('隊員経験値', calc.mapData.danshiExp, calc.danshiSteps, calc.danshiExp, calc.danshiPerHour)
         + stepTable('主経験値', calc.mapData.arujiExp, calc.arujiSteps, calc.arujiExp, calc.arujiPerHour)
         + '<div class="sub" style="margin-top:6px">1周の時間：' + calc.mapData.masuCount + 'マス → ' + formatNum(calc.lapMinutes, 4) + '分<br>1時間あたり＝1周の経験値×60÷1周の分数<br>累計＝1周の経験値×' + calc.laps + '周（途中の四捨五入なし）</div>'
         + '</details></div>';
-
-      const tabs = '<div class="tabs" id="ex_etabs">'
-        + [['info', '戦場データ'], ['calc', '倍率・条件'], ['char', '目標Lv試算'], ['res', '資源・ドロップ']].map(([key, label]) => '<button type="button" class="' + (expState.tab === key ? 'on' : '') + '" data-t="' + key + '">' + label + '</button>').join('')
-        + '</div>';
-
+    }
+    // 経験値・育成の各タブ
+    function expBodyHtml(calc, tab) {
+      if (!calc) return EXP_NO_DATA;
+      const formatNum = formatExpNum, formatMinutes = formatExpMinutes;
+      const expPulldownHtml = (id, selected, label, items) => '<div class="dd" id="' + id + '"><button type="button" class="dd-b" style="padding:5px 8px;font-size:12.5px"><span>' + escapeHtml(label) + '</span><i>▾</i></button><div class="dd-m">' + items.map(([value, label]) => '<div data-v="' + escapeHtml(value) + '"' + (value === selected ? ' class="on"' : '') + '>' + escapeHtml(label) + '</div>').join('') + '</div></div>';
+      const info = calc.mapData.info;
       let body = '';
-      if (expState.tab === 'calc') {
+      if (tab === 'calc') {
         const rkItems = EXP_SHOURI_HYOUKA.map(item => [item.label, item.label]);
         const kiItems = EXP_KIRYOKU.map(item => [item.label, item.label]);
         const toggleHtml = (key, label) => '<button type="button" class="chip' + (expState[key] ? ' on' : '') + '" data-tg="' + key + '">' + label + '</button>';
@@ -2779,7 +2784,7 @@
           + '<div><div class="sub">評価ランク</div>' + expPulldownHtml('ex_mrk', expState.arujiHyouka, expState.arujiHyouka, rkItems) + '</div>'
           + '<div><div class="sub">経験値UP倍率</div><input type="number" step="0.1" min="0.1" id="ex_mmul" value="' + expState.arujiRate + '" style="padding:5px 8px"></div>'
           + '</div></div>';
-      } else if (expState.tab === 'char') {
+      } else if (tab === 'char') {
         const swItems = [['', '刀剣男士を選択']].concat(SWORDS.map(sword => [sword.name, sword.name + (sword.isKiwame ? '・極' : '')]));
         body = '<div class="card" style="padding:10px 12px">'
           + '<div class="row" style="gap:6px;align-items:center">'
@@ -2801,7 +2806,7 @@
             + '<div class="kv" style="border:0"><span>所要時間</span><b>' + formatMinutes(calc.needMinutes) + '</b> <span class="sub">(' + (calc.needMinutes / 1440).toFixed(2) + '日)</span></div>'
             + '</div>' : '<div class="sub">刀剣男士を選択すると、アプリの現在Lv・経験値を自動で読み込みます。</div>')
           + '</div>';
-      } else if (expState.tab === 'res') {
+      } else if (tab === 'res') {
         const rNames = ['木炭', '玉鋼', '冷却材', '砥石', '依頼札', '小判'];
         const isIkyo = String(calc.mapData.code || '').startsWith('異') || String(calc.mapData.era || '').includes('異去');
         if (isIkyo) {
@@ -2846,19 +2851,18 @@
           + sectionHtml('検非違使ドロップ', drops.kebiishi, false)
           + '</div>';
       }
-      panel.innerHTML = topCard + tabs + body;
-      const redraw = () => renderSimuExp(panel);
+      return body;
+    }
+    function bindExp(tab, redraw) {
       const bindSimuPulldown = (id, onPick) => bindPickPulldown(id, onPick, redraw);
-      bindSimuPulldown('ex_btl', value => { expState.mapCode = btlState.map = value; btlState.route74 = 'auto' });
+      if (!getEl('#ex_how')) return;
       getEl('#ex_how').ontoggle = evt => { expState.isHowOpen = evt.target.open };
-      getEl('#ex_lap').onchange = evt => { expState.laps = Math.max(1, +evt.target.value || 1); redraw() };
-      getEl('#ex_etabs').onclick = evt => { const button = evt.target.closest('[data-t]'); if (button) { expState.tab = button.dataset.t; redraw() } };
-      if (expState.tab === 'calc') {
+      if (tab === 'calc') {
         bindSimuPulldown('ex_urk', value => { expState.danshiHyouka = value }); bindSimuPulldown('ex_mrk', value => { expState.arujiHyouka = value }); bindSimuPulldown('ex_ki', value => { expState.kiryoku = value });
         getEl('#ex_umul').onchange = evt => { expState.danshiRate = +evt.target.value || 1; redraw() };
         getEl('#ex_mmul').onchange = evt => { expState.arujiRate = +evt.target.value || 1; redraw() };
         getEl('#ex_tgs').onclick = evt => { const button = evt.target.closest('[data-tg]'); if (button) { expState[button.dataset.tg] = !expState[button.dataset.tg]; redraw() } };
-      } else if (expState.tab === 'char') {
+      } else if (tab === 'char') {
         const setShTgt = sword => { const guide = !expState.isKiwame && sword && SHUGYOU_GUIDE[sword.toushu]; expState.targetLv = guide ? guide.lv : Math.min(99, expState.curLv + 5); expState.targetExp = guide ? guide.exp : '' };
         bindSimuPulldown('ex_sw', value => { expState.swordName = value; const sword = SWORDS.find(item => item.name === value); if (sword) { expState.isKiwame = !!sword.isKiwame; expState.curLv = sword.growth && sword.growth.lv ? sword.growth.lv : 1; expState.curExp = sword.growth && sword.growth.exp != null ? sword.growth.exp : ''; setShTgt(sword) } });
         getEl('#ex_isk').onclick = () => { expState.isKiwame = !expState.isKiwame; expState.curExp = ''; setShTgt(SWORDS.find(item => item.name === expState.swordName)); redraw() };
@@ -2866,7 +2870,7 @@
         getEl('#ex_tlv').onchange = evt => { expState.targetLv = +evt.target.value || 1; expState.targetExp = ''; redraw() };
         getEl('#ex_cexp').onchange = evt => { const value = evt.target.value.replace(/,/g, '').trim(); expState.curExp = value === '' ? '' : Math.max(0, +value || 0); redraw() };
         getEl('#ex_texp').onchange = evt => { const value = evt.target.value.replace(/,/g, '').trim(); expState.targetExp = value === '' ? '' : Math.max(0, +value || 0); redraw() };
-      } else if (expState.tab === 'res') {
+      } else if (tab === 'res') {
         getEl('#ex_kmul').onchange = evt => { expState.kobanRate = +evt.target.value || 1; redraw() };
         const fragmentInput = getEl('#ex_dmul'); if (fragmentInput) fragmentInput.onchange = evt => { expState.fragmentRate = +evt.target.value || 1; redraw() };
       }
