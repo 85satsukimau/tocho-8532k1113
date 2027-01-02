@@ -1476,7 +1476,7 @@
       <span id="pt"></span>
 
     </div>
-    <small id="pv_ver">v1.1.99</small>
+    <small id="pv_ver">v1.1.100</small>
   </header>
 
   <main>
@@ -1873,7 +1873,7 @@
       if (simu.render) { simu.render(body) }
       else { body.innerHTML = '<div class="card"><b>' + simu.name + 'シミュレーター</b><div class="sub" style="margin-top:4px">準備中です。機能を追加するとここに表示されます。</div></div>' }
     }
-
+    
     /* 周回シミュレーター（編成・戦闘） */
     const BTL_JINKEI = {
       魚鱗: { kidou: 1, atk: 1.1, def: 0.95, strongVs: '鶴翼', weakVs: '逆行' }, 横隊: { kidou: 1, atk: 1.2, def: 0.98, strongVs: '方陣', weakVs: '鶴翼' },
@@ -2245,7 +2245,7 @@
       // 生存がまだ記録されていない隊員（戦闘前・周ごとの回復後）は最大値
       const hpOf = (entry, slotIdx) => entry.hp[slotIdx] ?? result.maxHp[slotIdx];
       const last = result.log.at(-1);
-      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>気力の推移</b><button type="button" class="btn" id="bt_relog">別の試算</button></div>'
+      return '<div class="card" id="bt_graph" style="scroll-margin-top:80px"><div style="display:flex;justify-content:space-between;align-items:center"><b>気力の推移</b><button type="button" class="btn" id="bt_relog">別の試算</button></div>'
         + btlLineChartHtml(result, [0, 20, 50, 100], '', { value: keepLine, label: '維持ライン' + keepLine }, (entry, slotIdx) => Math.min(100, entry.kiryoku[slotIdx]), name => name)
         + '</div><div class="card"><b>生存の推移</b>'
         + btlLineChartHtml(result, [0, 50, 100], '%', { value: 31, label: '重傷ライン31%' }, (entry, slotIdx) => hpOf(entry, slotIdx) / result.maxHp[slotIdx] * 100, (name, slotIdx) => name + ' ' + hpOf(last, slotIdx) + '/' + result.maxHp[slotIdx])
@@ -2403,7 +2403,7 @@
       const sumMains = hasFight ? sumMain('成功（' + laps + '周）', result.successCount + '/' + trials) + sumMain('最低気力', Math.round(Math.min(...result.endKiryoku))) : '';
       const sumCells = result ? sumCell('戦闘マス/周', result.masuAvg.toFixed(1)) + sumCell('資源マス/周', result.shigenAvg.toFixed(1)) : '';
       const sumBar = '<div id="bt_sum" style="border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 2px;margin:8px 0;cursor:pointer">'
-        + (hasFight ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px"><span style="font-weight:600">' + sumTitle + '</span><span class="sub" style="flex:none;color:var(--navy)">ログ ›</span></div>' : '<div class="sub">部隊か敵データがないため判定できません</div>')
+        + (hasFight ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px"><span style="font-weight:600">' + sumTitle + '</span><span class="sub" style="flex:none;color:var(--navy)">推移 ›</span></div>' : '<div class="sub">部隊か敵データがないため判定できません</div>')
         + (hasFight && badCount ? '<div class="sub" style="color:#c0392b">敗北/崩壊/破壊あり</div>' : '')
         + sumGrid(sumMains, 'margin:2px 0 4px')
         + sumGrid(sumCells, 'border-top:1px dashed var(--line);padding-top:3px')
@@ -2505,8 +2505,11 @@
           + '</div>';
       }).join('');
 
+      const tabButton = ([key, label]) => '<button type="button" class="' + (key === 'team' ? 'btl-tab-team ' : '') + (rightTab === key ? 'on' : '') + '" data-t="' + key + '">' + label + '</button>';
       const tabs = '<div class="tabs" id="bt_tabs">'
-        + [['team', '部隊編成'], ['loop', '無限周回・気力'], ['spd', '機動順'], ['log', '戦闘ログ'], ['dmg', 'ダメージ'], ['sim', '誉・遠戦順'], ['foe', '敵編成'], ['calc', '倍率・条件'], ['char', '目標Lv試算'], ['info', '戦場データ'], ['res', '資源・ドロップ']].map(([key, label]) => '<button type="button" class="' + (key === 'team' ? 'btl-tab-team ' : '') + (rightTab === key ? 'on' : '') + '" data-t="' + key + '">' + label + '</button>').join('')
+        + [['info', '戦場データ'], ['res', '資源・ドロップ'], ['char', '目標Lv試算'], ['team', '部隊編成']].map(tabButton).join('')
+        + '<i style="flex-basis:100%"></i>' // ここで下の段に折り返す
+        + [['calc', '倍率・条件'], ['loop', '無限周回・気力'], ['spd', '機動順'], ['log', '戦闘ログ'], ['dmg', 'ダメージ'], ['sim', '誉・遠戦順'], ['foe', '敵編成']].map(tabButton).join('')
         + '</div>';
 
 
@@ -2596,7 +2599,7 @@
       bindSimuPulldown('bt_mfm', value => { btlState.myJinkei = value });
       bindSimuPulldown('bt_efm', value => { btlState.enemyJinkei = value });
       if (getEl('#bt_kb7')) getEl('#bt_kb7').onclick = () => { btlState.kebiAfter7 = !btlState.kebiAfter7; redraw() };
-      getEl('#bt_sum').onclick = () => { btlState.tab = 'log'; redraw() };
+      getEl('#bt_sum').onclick = () => { btlState.tab = 'loop'; redraw(); const graph = getEl('#bt_graph'); if (graph) graph.scrollIntoView({ behavior: 'smooth', block: 'start' }) };
       panel.querySelectorAll('[data-hl]').forEach(hlSpan => hlSpan.onclick = () => { const slotIdx = +hlSpan.dataset.hl; btlState.graphHighlight = btlState.graphHighlight === slotIdx ? null : slotIdx; redraw() });
       if (getEl('#bt_relog')) getEl('#bt_relog').onclick = () => { btlState.simuKey = ''; redraw() };
       getEl('#bt_tabs').onclick = evt => { const button = evt.target.closest('[data-t]'); if (button) { btlState.tab = button.dataset.t; redraw() } };
@@ -3149,6 +3152,7 @@
         + '<div class="row" style="gap:6px">' + field('現在の権限ポイント', 'now', tantouState.now) + field('目標権限ポイント', 'goal', tantouState.goal) + '</div>'
         + '<div class="row" style="gap:6px">' + field('1回の各資源', 'cost', tantouState.cost) + '</div>'
         + kv('必要鍛刀回数', formatNum(calc.count) + ' 回') + kv('内訳（札なし／札あり）', formatNum(calc.plain) + ' 回／' + formatNum(calc.fudaCount) + ' 回') + kv('必要各資源', formatNum(calc.resource))
+        + '<button type="button" class="btn" id="tn_expd" style="width:100%;margin-top:8px;padding:8px">遠征シミュレーターに入力 ›</button>'
         + '</div>'
         + '<div class="card" style="padding:8px 10px"><table style="font-size:12px"><tr><th>札</th><th>所持</th><th>使用</th><th>獲得pt</th><th>不足</th></tr>'
         + '<tr><td>依頼札</td><td>' + input('owned.5', tantouOwned(5), '70px') + '</td><td>' + formatNum(calc.count) + '</td><td>' + formatNum(calc.plain * TANTOU_PT) + '</td><td>' + short(tantouOwned(5), calc.count) + '</td></tr>'
@@ -3158,6 +3162,13 @@
         + '<div class="card" style="padding:8px 10px"><table style="font-size:12px"><tr><th>資源</th><th>所持</th><th>必要</th><th>不足</th></tr>'
         + ['木炭', '玉鋼', '冷却材', '砥石'].map((name, col) => '<tr><td>' + name + '</td><td>' + input('owned.' + col, tantouOwned(col), '110px') + '</td><td>' + formatNum(calc.resource) + '</td><td>' + short(tantouOwned(col), calc.resource) + '</td></tr>').join('')
         + '</table></div>'
+        + '<div class="sub">' + (tantouMemo ? '所持数の初期値は資源メモ（' + formatMd(tantouMemo.date) + '時点）。' : '') + '札なしの鍛刀は1回' + TANTOU_PT + 'pt、札ありは札のptのみで計算。どちらも依頼札1枚と資源を使います。</div>';
+      getEl('#tn_expd').onclick = () => {
+        initExpdOwned();
+        [0, 1, 2, 3, 5].forEach(col => { expdState.owned[col] = tantouOwned(col); expdState.goal[col] = col === 5 ? calc.count : calc.resource });
+        autoPlanExpd();
+        expdState.tab = 'tgt'; simuState.cur = 'expd'; initSimu(); window.scrollTo(0, 0);
+      };
       panel.querySelectorAll('[data-tn]').forEach(elem => elem.onchange = () => {
         const [key, col] = elem.dataset.tn.split('.'), text = elem.value.trim(), value = Math.max(0, Math.floor(removeComma(text)));
         if (!col) tantouState[key] = key === 'now' && text === '' ? '' : value;
