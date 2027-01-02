@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="color-scheme" content="light">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <script>
+      // iPhone・iPadの入力欄タップでの自動拡大を止める(ピンチ操作は残す)
+      if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) document.querySelector('meta[name="viewport"]').content += ', maximum-scale=1';
+    </script>
   <title>刀帳</title>
 
   <style>
@@ -36,7 +40,8 @@
     *,
     *::before,
     *::after {
-      box-sizing: inherit
+      box-sizing: inherit;
+      touch-action: manipulation;
     }
 
     body {
@@ -1189,10 +1194,6 @@
         padding: 8px 11px
       }
 
-      input {
-        font-size: 16px
-      }
-
       .chip {
         font-size: 13px;
         padding: 5.5px 12px
@@ -1478,7 +1479,7 @@
       <span id="pt"></span>
 
     </div>
-    <small id="pv_ver">v1.1.101</small>
+    <small id="pv_ver">v1.1.102</small>
   </header>
 
   <main>
@@ -1876,7 +1877,7 @@
       else { body.innerHTML = '<div class="card"><b>' + simu.name + 'シミュレーター</b><div class="sub" style="margin-top:4px">準備中です。機能を追加するとここに表示されます。</div></div>' }
     }
     
-    /* 周回シミュレーター（編成・戦闘） */
+    /* 周回シミュレーター */
     const BTL_JINKEI = {
       魚鱗: { kidou: 1, atk: 1.1, def: 0.95, strongVs: '鶴翼', weakVs: '逆行' }, 横隊: { kidou: 1, atk: 1.2, def: 0.98, strongVs: '方陣', weakVs: '鶴翼' },
       鶴翼: { kidou: 0.9, atk: 1, def: 1.05, strongVs: '横隊', weakVs: '魚鱗' }, 方陣: { kidou: 0.9, atk: 0.9, def: 1.1, strongVs: '雁行', weakVs: '横隊' },
@@ -2399,38 +2400,43 @@
       const result = btlState.simuResult;
       expState.mapCode = btlState.map;
       const expResult = calcSimuExp(), badCount = result ? result.lostCount + result.houkaiCount + result.hakaiCount : 0;
-      const sumRow = (label, value, rowStyle, valueStyle) => '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;' + rowStyle + '"><span>' + label + '</span><span style="font-variant-numeric:tabular-nums;' + valueStyle + '">' + value + '</span></div>';
-      const sumMain = (label, value) => sumRow(label, value, 'font-size:12px', 'font-size:13px;font-weight:600;color:var(--navy)');
-      const sumCell = (label, value) => sumRow(label, value, 'font-size:11px;line-height:1.7;color:var(--sub)', '');
-      const sumGrid = (cells, style) => cells ? '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px;' + style + '">' + cells + '</div>' : '';
       const hasFight = result && result.fightCount;
       const sumTitle = !hasFight ? '' : result.missing.length ? '判定不可（敵データ不足）' : result.successCount === trials ? '◎ 周回できる' : result.successCount ? '△ 運次第' : '× 周回できない';
+      // 成功回数と最低気力が主、マス数は補足
+      const sumRow = (label, value, rowStyle, valueStyle) => '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;' + rowStyle + '"><span>' + label + '</span><span style="font-variant-numeric:tabular-nums;' + valueStyle + '">' + value + '</span></div>';
+      const sumMain = (label, value) => sumRow(label, value, 'font-size:13px', 'font-size:16px;font-weight:600;color:var(--navy)');
+      const sumCell = (label, value) => sumRow(label, value, 'font-size:11px;color:var(--sub)', '');
+      const sumGrid = (cells, style) => cells ? '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px;' + style + '">' + cells + '</div>' : '';
       const sumMains = hasFight ? sumMain('成功（' + laps + '周）', result.successCount + '/' + trials) + sumMain('最低気力', Math.round(Math.min(...result.endKiryoku))) : '';
       const sumCells = result ? sumCell('戦闘マス/周', result.masuAvg.toFixed(1)) + sumCell('資源マス/周', result.shigenAvg.toFixed(1)) : '';
-      const sumBar = '<div id="bt_sum" style="border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 2px;margin:8px 0;cursor:pointer">'
-        + (hasFight ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px"><span style="font-weight:600">' + sumTitle + '</span><span class="sub" style="flex:none;color:var(--navy)">推移 ›</span></div>' : '<div class="sub">部隊か敵データがないため判定できません</div>')
+      const sumBar = '<div id="bt_sum" style="cursor:pointer">'
+        + (hasFight ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px"><b>' + sumTitle + '</b><span class="sub" style="flex:none;color:var(--navy)">推移 ›</span></div>' : '<div class="sub">部隊か敵データがないため判定できません</div>')
         + (hasFight && badCount ? '<div class="sub" style="color:#c0392b">敗北/崩壊/破壊あり</div>' : '')
-        + sumGrid(sumMains, 'margin:2px 0 4px')
-        + sumGrid(sumCells, 'border-top:1px dashed var(--line);padding-top:3px')
+        + sumGrid(sumMains, 'margin:6px 0')
+        + sumGrid(sumCells, 'border-top:1px dashed var(--line);padding-top:4px')
+        + ((+btlState.laps || 20) > 100 ? '<div class="sub" style="font-size:10.5px;margin-top:4px">戦闘の判定は100周まで、経験値・資源は' + (+btlState.laps) + '周で計算</div>' : '')
         + '</div>';
-      const r74Bar = isMap74 ? '<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:6px;padding:6px 8px;background:var(--chip);border-radius:10px">'
+      let timeBar = '';
+      if (expResult) {
+        const total = expResult.lapMinutes * expResult.laps;
+        const timeCell = (label, value) => '<div><div class="sub" style="font-size:10.5px">' + label + '</div><div style="font-size:13px">' + value + '</div></div>';
+        timeBar = '<div style="margin-top:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">'
+          + timeCell('1周', expResult.lapMinutes.toFixed(1) + '分')
+          + timeCell('合計時間', formatExpMinutes(total))
+          + timeCell('合計日数', (total / 1440).toFixed(1) + '日')
+          + '</div>';
+      }
+      const r74Bar = isMap74 ? '<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:10px;padding:6px 8px;background:var(--chip);border-radius:10px">'
         + '<span class="sub" style="font-weight:700">7-4ルート(偵察:' + route74.totRec + ')：</span>'
         + [['auto', '自動(' + route74.autoR.replace('7-4', '') + ')'], ['7-4長距離', '長距離'], ['7-4中距離', '中距離'], ['7-4短距離', '短距離']].map(([key, label]) => '<button type="button" class="chip' + (btlState.route74 === key ? ' on' : '') + '" data-r74="' + key + '" style="padding:2px 8px;font-size:11px">' + label + '</button>').join('')
         + '</div>' : '';
-      const envCard = '<div class="card" style="padding:10px 12px;position:relative;z-index:6">'
-        + '<div class="row" style="gap:6px;margin-bottom:6px">'
-        + '<div style="flex:1.1"><div class="sub">合戦場（戦場情報）</div>' + btlPulldownHtml('bt_map', btlState.map, btlState.map, infoMaps.length ? infoMaps : BTL_ENEMY_MAPS.map(item => [item, item])) + '</div>'
-        + '<div style="flex:none"><div class="sub">周回数</div><input type="number" min="1" id="bt_laps" value="' + (+btlState.laps || 20) + '" style="width:70px;padding:4px 8px;text-align:right"></div>'
-        + '</div>'
-        + r74Bar
-        + sumBar
-        + ((+btlState.laps || 20) > 100 ? '<div class="sub">戦闘の判定は100周まで、経験値・資源は' + (+btlState.laps) + '周で計算</div>' : '')
-        + (btlState.isJinkeiOpen ? '<div class="row" style="gap:6px;margin-bottom:6px">'
-          + '<div><div class="sub">自陣形</div>' + btlPulldownHtml('bt_mfm', btlState.myJinkei, btlState.myJinkei, Object.keys(BTL_JINKEI).map(item => [item, item])) + '</div>'
-          + '<div><div class="sub">敵陣形</div>' + btlPulldownHtml('bt_efm', btlState.enemyJinkei, btlState.enemyJinkei, Object.keys(BTL_JINKEI).map(item => [item, item])) + '</div>'
-          + '</div>' : '')
+      const section = html => '<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">' + html + '</div>';
+      const battleChips = (btlState.isJinkeiOpen ? '<div class="row" style="gap:6px;margin-bottom:6px">'
+        + '<div><div class="sub">自陣形</div>' + btlPulldownHtml('bt_mfm', btlState.myJinkei, btlState.myJinkei, Object.keys(BTL_JINKEI).map(item => [item, item])) + '</div>'
+        + '<div><div class="sub">敵陣形</div>' + btlPulldownHtml('bt_efm', btlState.enemyJinkei, btlState.enemyJinkei, Object.keys(BTL_JINKEI).map(item => [item, item])) + '</div>'
+        + '</div>' : '')
         + (noCur.length ? '<div class="sub" style="margin-bottom:4px">現在値が無く最大値を使用：' + escapeHtml(noCur.join('、')) + '</div>' : '')
-        + '<div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:11px">'
+        + '<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:11px;margin-top:8px">'
         + '<button type="button" class="chip' + (btlState.isJinkeiOpen ? ' on' : '') + '" id="bt_fm" style="padding:2px 8px;font-size:11px">陣形 ' + btlState.myJinkei + '／敵' + btlState.enemyJinkei + (btlState.isJinkeiOpen ? ' ▴' : ' ▾') + '</button>'
         + '<span class="b">' + (env.place || '屋外') + ' / ' + (env.time || '昼') + ' / ' + (env.weather || '晴') + '</span>'
         + '<span class="b">馬:' + escapeHtml(env.horse || '有効') + '</span>'
@@ -2438,8 +2444,16 @@
         + (env.hasAdvantage ? '<span class="b g">陣形有利(敵防御×0.8)</span>' : '')
         + (env.hasDisadvantage ? '<span class="b">陣形不利(敵防御+10)</span>' : '')
         + (btlState.map === '検非違使' ? '<button type="button" class="chip' + (btlState.kebiAfter7 ? ' on' : '') + '" id="bt_kb7" style="padding:2px 8px;font-size:11px">7面以降:' + (btlState.kebiAfter7 ? '◯' : '×') + '</button>' : '')
+        + '</div>';
+      const envCard = '<div class="card" style="padding:12px;position:relative;z-index:6">'
+        + '<div class="row" style="gap:8px;align-items:flex-end">'
+        + '<div style="flex:1"><div class="sub">合戦場（戦場情報）</div>' + btlPulldownHtml('bt_map', btlState.map, btlState.map, infoMaps.length ? infoMaps : BTL_ENEMY_MAPS.map(item => [item, item])) + '</div>'
+        + '<div style="flex:none"><div class="sub">周回数</div><input type="number" min="1" id="bt_laps" value="' + (+btlState.laps || 20) + '" style="width:72px;height:28px;padding:0 8px;text-align:right"></div>'
         + '</div>'
-        + expSummaryHtml(expResult)
+        + timeBar
+        + r74Bar
+        + section(sumBar + battleChips)
+        + (expResult ? section(expSummaryHtml(expResult)) : '')
         + '</div>';
 
       const isWide = btlIsWide();
@@ -2666,7 +2680,6 @@
       }
     }
 
-    /* 周回シミュレーター（経験値・育成） */
     const EXP_SHOURI_HYOUKA = [{ label: 'S', danshiRate: 1.2, arujiRate: 1.25 }, { label: '一騎打ちS', danshiRate: 1, arujiRate: 1.25 }, { label: 'A-S', danshiRate: 1.2, arujiRate: 1.125 }, { label: 'A', danshiRate: 1.2, arujiRate: 1 }, { label: 'B', danshiRate: 1, arujiRate: 0.625 }, { label: 'C', danshiRate: 1, arujiRate: 0.375 }, { label: '敗北', danshiRate: 0.8, arujiRate: 0 }];
     const EXP_KIRYOKU = [{ label: 'なし', rate: 1 }, { label: '絶好調/好調(50~100)', rate: 1.3 }, { label: '普通(20~49)', rate: 1.2 }, { label: '疲労(10~19)', rate: 1.15 }, { label: '重疲労/疲労困憊(0~9)', rate: 1.05 }];
     const FRAGMENT_NAMES = ['鍔・月下梅樹透図', '鍔・双鶴図', '三所物・菊', '三所物・獅子', '獅子螺鈿鞍', '南蛮銅具足', '曜変天目', '鍔・赤銅地勝虫図', '鍔・鳳凰透図', '木彫りの狗児', '唐物肩衝茶入 銘初花', '風神雷神図屏風', '小桜韋威鎧兜'];
@@ -2734,7 +2747,7 @@
     // 経験値の要約（どのタブでも表示）
     function expSummaryHtml(calc) {
       if (!calc) return '';
-      const formatNum = formatExpNum, formatMinutes = formatExpMinutes;
+      const formatNum = formatExpNum;
       const stepTable = (title, base, steps, result, hourly) => {
         let exp = base;
         return '<table style="font-size:12px;margin-top:6px"><tr><th>' + title + '</th><th>倍率</th><th>経験値</th></tr>'
@@ -2743,23 +2756,21 @@
           + '<tr><td><b>1周</b></td><td></td><td><b>' + formatNum(result, 2) + '</b></td></tr>'
           + '<tr><td>1時間あたり</td><td></td><td>' + formatNum(hourly, 2) + '</td></tr></table>';
       };
+      const expCell = (label, color, perLap, total, perHour) => '<div><div class="sub">' + label + '</div>'
+        + '<b style="font-size:16px;color:' + color + '">' + formatNum(perLap) + '</b> <span class="sub">/周</span>'
+        + '<div class="sub">累計 ' + formatNum(total) + '</div><div class="sub">1時間 ' + formatNum(perHour) + '</div></div>';
 
-      return '<div>'
-        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:7px 0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line)">'
-        + '<div><div class="sub">隊員 獲得経験値（1周 / 累計）</div><b style="font-size:14.5px;color:var(--ac2)">' + formatNum(calc.danshiExp) + '</b> <span class="sub">/ ' + formatNum(calc.danshiTotal) + '</span><div class="sub">1時間あたり ' + formatNum(calc.danshiPerHour) + '</div></div>'
-        + '<div><div class="sub">主 獲得経験値（1周 / 累計）</div><b style="font-size:14.5px;color:var(--navy)">' + formatNum(calc.arujiExp) + '</b> <span class="sub">/ ' + formatNum(calc.arujiTotal) + '</span><div class="sub">1時間あたり ' + formatNum(calc.arujiPerHour) + '</div></div>'
+      return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">'
+        + expCell('隊員 獲得経験値', 'var(--ac2)', calc.danshiExp, calc.danshiTotal, calc.danshiPerHour)
+        + expCell('主 獲得経験値', 'var(--navy)', calc.arujiExp, calc.arujiTotal, calc.arujiPerHour)
         + '</div>'
-        + '<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--sub);margin-top:6px">'
-        + '<span>1周：<b>' + calc.lapMinutes.toFixed(1) + '分</b>（計 ' + formatMinutes(calc.lapMinutes * calc.laps) + '）</span>'
-        + '</div>'
-        + (calc.sword ? '<div class="sub">' + escapeHtml(calc.sword.name) + 'の目標まで' + Math.ceil(calc.needLaps) + '周</div>' : '')
-        + '<details id="ex_how"' + (expState.isHowOpen ? ' open' : '') + ' style="margin-top:6px"><summary class="sub" style="cursor:pointer">計算過程</summary>'
+        + (calc.sword ? '<div class="sub" style="margin-top:6px">' + escapeHtml(calc.sword.name) + 'の目標まで' + Math.ceil(calc.needLaps) + '周</div>' : '')
+        + '<details id="ex_how"' + (expState.isHowOpen ? ' open' : '') + ' style="margin-top:8px"><summary class="sub" style="cursor:pointer">計算過程</summary>'
         + stepTable('隊員経験値', calc.mapData.danshiExp, calc.danshiSteps, calc.danshiExp, calc.danshiPerHour)
         + stepTable('主経験値', calc.mapData.arujiExp, calc.arujiSteps, calc.arujiExp, calc.arujiPerHour)
         + '<div class="sub" style="margin-top:6px">1周の時間：' + calc.mapData.masuCount + 'マス → ' + formatNum(calc.lapMinutes, 4) + '分<br>1時間あたり＝1周の経験値×60÷1周の分数<br>累計＝1周の経験値×' + calc.laps + '周（途中の四捨五入なし）</div>'
-        + '</details></div>';
+        + '</details>';
     }
-    // 経験値・育成の各タブ
     function expBodyHtml(calc, tab) {
       if (!calc) return EXP_NO_DATA;
       const formatNum = formatExpNum, formatMinutes = formatExpMinutes;
